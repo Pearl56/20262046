@@ -40,10 +40,10 @@
 
 | ข้อ | งาน | Place | เจ้าของ | สถานะ | Branch | ถูกบล็อกโดย | หมายเหตุ |
 |---|---|---|---|---|---|---|---|
-| 0.1 | โครงโปรเจกต์และกฎตั้งชื่อ | Shared | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | | โครง Git + 8 Remotes ครบ (เหลือแยก 2 Place จริงใน Studio) |
+| 0.1 | โครงโปรเจกต์และกฎตั้งชื่อ | Shared | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | | เพิ่ม Constants สองแมพและเทสต์ครบแล้ว (29/29 ผ่าน) |
 | 0.3 | ทดสอบการเชื่อมต่อ Studio | ทั้งสอง | เครื่อง 1 | กำลังทำ | shared-0.1-1.1 | 0.1 | เครื่อง 1 ผ่านแล้ว เหลือยืนยันเครื่อง 2 |
 | 0.4 | ชุดทดสอบอัตโนมัติ | ทั้งสอง | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 0.1 | TestRunner + 5 ชุดเทสต์ (29/29 ผ่าน) |
-| 1.1 | GameData | Shared | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 0.1, 0.4 | GameData + GetTierFromValue + TeleportData ครบ รอตรวจและ merge เข้า main |
+| 1.1 | GameData | Shared | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 0.1, 0.4 | ตรวจ ENABLED_* ใน TeleportData + เพิ่มเทสต์กรณีปฏิเสธครบแล้ว |
 | 1.2 | PlayerStateService | Game | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.1 | ทำเสร็จใน Studio + export ลง game/ แล้ว (รอ 1.1 ผ่าน) |
 | 1.3 | RoleService | Lobby | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.1 | ทำเสร็จใน Studio + export ลง lobby/ แล้ว (รอ 1.1 ผ่าน) |
 | 1.4 | UI เปิดไพ่ (เลือกเปิด 1 ใน 3) | Lobby | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.3 | เปลี่ยนเป็นเปิดไพ่ 1 ใน 3 และทดสอบใน Studio แล้ว (รอ 1.1 ผ่าน) |
@@ -93,7 +93,7 @@
 
 (สิ่งที่ยังแก้ไม่ได้หรือไม่แน่ใจ เขียนให้พอที่อีกคนอ่านแล้วช่วยต่อได้)
 
-- ยังไม่มีไฟล์สเปก `docs/SPEC_PHASE_0_1.md` ในรีโป (ตรวจสอบอิงตามสัญญากลางใน `docs/WORKBOARD.md` และชุดเทสต์เดิมใน Studio)
+- `docs/SPEC_PHASE_0_1.md` ที่อยู่ในรีโปตอนนี้เป็นฉบับ 1 Place เดิม (ยังไม่มีข้อ `1.7` และค่า `LOBBY_PLACE_ID`) ควรอัปเดตเป็นฉบับ 2 สองแมพให้ตรงกับ `docs/WORKBOARD.md`
 - Place ใน Roblox Studio (`2026-2046`, PlaceId `136461124024021`) ยังเป็น Place เดียวรวมโค้ด Lobby และ Game ยังไม่ได้สร้าง/แยก Place ที่ 2 ใน Experience
 - ข้อ `0.3` เชื่อมต่อผ่านแล้วบนเครื่อง 1 เหลือทดสอบการเชื่อมต่อบนเครื่อง 2
 
@@ -103,6 +103,7 @@
 
 รูปแบบ: `วันที่ เวลา · ชื่อ · ข้อ · ทำอะไรไปแล้ว · ที่ค้าง`
 
+- `2026-12-13 13:48 · Antigravity (เครื่อง 1) · 0.1, 1.1 · แก้ตามผลตรวจ: เพิ่ม LOBBY_PLACE_ID/GAME_PLACE_ID/TELEPORT_DATA_VERSION/TELEPORT_RETRIES ใน Constants, ให้ GameData อ้าง TELEPORT_DATA_VERSION จาก Constants, เพิ่มการตรวจ ENABLED_PROVINCES/ENABLED_JOBS ใน BuildTeleportData และ ValidateTeleportData, เพิ่มเทสต์ใน 00_BaseSetupTest และ 01_GameDataTest (รันผ่าน 29/29 ไม่มี error), บันทึก Studio และอัปเดตรายงาน docs/reports/0.1-1.1.md บน branch shared-0.1-1.1 · รอผู้ตรวจตรวจและ merge เข้า main`
 - `2026-12-13 13:30 · Antigravity (เครื่อง 1) · 0.1, 0.3, 0.4, 1.1, 1.4 · จัดโครงสร้าง Git (shared/, game/, lobby/, ย้าย AGENTS.md/README.md/.gitignore ไป root), เพิ่ม Remotes ที่ขาด 3 ตัว, เพิ่ม GetTierFromValue + BuildTeleportData/ValidateTeleportData ใน Shared, เปลี่ยน UI 1.4 เป็นเปิดไพ่เลือกเปิด 1 ใน 3, บันทึก Studio (v8), รัน TestRunner ผ่าน 29/29 และสรุปรายงานที่ docs/reports/0.1-1.1.md · เหลือนำเข้า docs/SPEC_PHASE_0_1.md, ยืนยันเครื่อง 2 (0.3), แยก 2 Place ใน Studio และตรวจ/merge 1.1 เข้า main`
 
 ---

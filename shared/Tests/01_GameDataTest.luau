@@ -108,8 +108,11 @@ return function(test: TestFn)
 	end)
 
 	test("TeleportData Build and Validate accept valid payload and reject invalid payloads", function()
+		assert(GameData.TELEPORT_DATA_VERSION == Constants.TELEPORT_DATA_VERSION, "GameData.TELEPORT_DATA_VERSION must mirror Constants")
+		assert(TeleportData.VERSION == Constants.TELEPORT_DATA_VERSION, "TeleportData.VERSION must mirror Constants")
+
 		local payload = TeleportData.BuildTeleportData("Bangkok", "Rider", "RIDER_TON")
-		assert(payload.v == 1, "TeleportData version must be 1")
+		assert(payload.v == Constants.TELEPORT_DATA_VERSION, "TeleportData version must match Constants.TELEPORT_DATA_VERSION")
 		assert(payload.province == "Bangkok", "province mismatch")
 		assert(payload.job == "Rider", "job mismatch")
 		assert(payload.cardId == "RIDER_TON", "cardId mismatch")
@@ -118,28 +121,43 @@ return function(test: TestFn)
 		assert(ok == true and err == nil and sanitized ~= nil, "Valid payload must pass validation")
 		assert((sanitized :: any).cardId == "RIDER_TON", "Sanitized cardId mismatch")
 
+		local function assertRejected(raw: any, label: string)
+			local isValid, reason, result = TeleportData.ValidateTeleportData(raw)
+			assert(isValid == false, label .. " must fail")
+			assert(type(reason) == "string" and reason ~= "", label .. " must return Thai error string")
+			assert(result == nil, label .. " must return nil payload")
+		end
+
 		-- ทดสอบกรณีไม่ถูกต้องทั้งหมด
-		local okNil = TeleportData.ValidateTeleportData(nil)
-		assert(okNil == false, "nil must fail")
+		assertRejected(nil, "nil")
+		assertRejected("abc", "string value")
+		assertRejected(5, "number value")
+		assertRejected({ v = 2, province = "Bangkok", job = "Rider", cardId = "RIDER_TON" }, "wrong version")
+		assertRejected({ v = 1, province = "Mars", job = "Rider", cardId = "RIDER_TON" }, "unknown province")
+		assertRejected({ v = 1, province = "Korat", job = "Rider", cardId = "RIDER_TON" }, "disabled province (Korat)")
+		assertRejected({ v = 1, province = "Bangkok", job = "Astronaut", cardId = "RIDER_TON" }, "unknown job")
+		assertRejected({ v = 1, province = "Bangkok", job = "Farmer", cardId = "RIDER_TON" }, "disabled job (Farmer)")
+		assertRejected({ v = 1, province = "Bangkok", job = "Rider", cardId = "UNKNOWN_CARD" }, "unknown card")
+		assertRejected({ v = 1, province = "Bangkok", job = "Rider", cardId = "JOURNALIST_PHUPHA" }, "mismatched card/job")
+		assertRejected({ v = 1, province = "Bangkok", job = "Rider" }, "missing cardId field")
+		assertRejected({ v = 1, province = 123, job = "Rider", cardId = "RIDER_TON" }, "numeric province type")
+		assertRejected({ v = 1, province = "Bangkok", job = 456, cardId = "RIDER_TON" }, "numeric job type")
+		assertRejected({ v = 1, province = "Bangkok", job = "Rider", cardId = true }, "boolean cardId type")
 
-		local okBadVer = TeleportData.ValidateTeleportData({ v = 2, province = "Bangkok", job = "Rider", cardId = "RIDER_TON" })
-		assert(okBadVer == false, "wrong version must fail")
-
-		local okBadProv = TeleportData.ValidateTeleportData({ v = 1, province = "Mars", job = "Rider", cardId = "RIDER_TON" })
-		assert(okBadProv == false, "unknown province must fail")
-
-		local okBadJob = TeleportData.ValidateTeleportData({ v = 1, province = "Bangkok", job = "Astronaut", cardId = "RIDER_TON" })
-		assert(okBadJob == false, "unknown job must fail")
-
-		local okBadCard = TeleportData.ValidateTeleportData({ v = 1, province = "Bangkok", job = "Rider", cardId = "UNKNOWN_CARD" })
-		assert(okBadCard == false, "unknown card must fail")
-
-		local okMismatch = TeleportData.ValidateTeleportData({ v = 1, province = "Bangkok", job = "Rider", cardId = "JOURNALIST_PHUPHA" })
-		assert(okMismatch == false, "mismatched card/job must fail")
-
-		local builtBad = pcall(function()
+		-- ทดสอบ BuildTeleportData ปฏิเสธกรณีผิดและกรณีที่ยังไม่เปิดใช้งาน
+		local builtMismatch = pcall(function()
 			TeleportData.BuildTeleportData("Bangkok", "Rider", "JOURNALIST_PHUPHA")
 		end)
-		assert(builtBad == false, "BuildTeleportData must error on mismatched card/job")
+		assert(builtMismatch == false, "BuildTeleportData must error on mismatched card/job")
+
+		local builtDisabledProv = pcall(function()
+			TeleportData.BuildTeleportData("Korat", "Rider", "RIDER_TON")
+		end)
+		assert(builtDisabledProv == false, "BuildTeleportData must error on disabled province (Korat)")
+
+		local builtDisabledJob = pcall(function()
+			TeleportData.BuildTeleportData("Bangkok", "Farmer", "RIDER_TON")
+		end)
+		assert(builtDisabledJob == false, "BuildTeleportData must error on disabled job (Farmer)")
 	end)
 end

@@ -257,7 +257,25 @@ GameData.Provinces = Provinces
 GameData.Jobs = Jobs
 GameData.Cards = Cards
 GameData.UiText = UiText
-GameData.TELEPORT_DATA_VERSION = 1
+GameData.TELEPORT_DATA_VERSION = Constants.TELEPORT_DATA_VERSION
+
+local function isEnabledProvince(provinceId: string): boolean
+	for _, id in ipairs(Constants.ENABLED_PROVINCES) do
+		if id == provinceId then
+			return true
+		end
+	end
+	return false
+end
+
+local function isEnabledJob(jobId: string): boolean
+	for _, id in ipairs(Constants.ENABLED_JOBS) do
+		if id == jobId then
+			return true
+		end
+	end
+	return false
+end
 
 -- แปลงค่า FutureIndex (0..100) เป็นระดับอนาคต Good / Mid / Bad
 function GameData.GetTierFromValue(value: number): Tier
@@ -278,8 +296,14 @@ function GameData.BuildTeleportData(province: string, job: string, cardId: strin
 	if type(province) ~= "string" or GameData.Provinces[province] == nil then
 		error(string.format("BuildTeleportData: ไม่พบจังหวัด '%s'", tostring(province)))
 	end
+	if not isEnabledProvince(province) then
+		error(string.format("BuildTeleportData: จังหวัด '%s' ยังไม่เปิดใช้งาน", province))
+	end
 	if type(job) ~= "string" or GameData.Jobs[job] == nil then
 		error(string.format("BuildTeleportData: ไม่พบอาชีพ '%s'", tostring(job)))
+	end
+	if not isEnabledJob(job) then
+		error(string.format("BuildTeleportData: อาชีพ '%s' ยังไม่เปิดใช้งาน", job))
 	end
 	local card = if type(cardId) == "string" then GameData.Cards[cardId] else nil
 	if card == nil then
@@ -290,7 +314,7 @@ function GameData.BuildTeleportData(province: string, job: string, cardId: strin
 	end
 
 	return {
-		v = GameData.TELEPORT_DATA_VERSION,
+		v = Constants.TELEPORT_DATA_VERSION,
 		province = province,
 		job = job,
 		cardId = cardId,
@@ -302,14 +326,20 @@ function GameData.ValidateTeleportData(raw: any): (boolean, string?, TeleportPay
 	if type(raw) ~= "table" then
 		return false, "TeleportData ต้องเป็นตาราง", nil
 	end
-	if raw.v ~= GameData.TELEPORT_DATA_VERSION then
+	if raw.v ~= Constants.TELEPORT_DATA_VERSION then
 		return false, string.format("เวอร์ชัน TeleportData ไม่รองรับ (%s)", tostring(raw.v)), nil
 	end
 	if type(raw.province) ~= "string" or GameData.Provinces[raw.province] == nil then
 		return false, string.format("จังหวัดไม่ถูกต้อง (%s)", tostring(raw.province)), nil
 	end
+	if not isEnabledProvince(raw.province) then
+		return false, string.format("จังหวัด '%s' ยังไม่เปิดใช้งาน", raw.province), nil
+	end
 	if type(raw.job) ~= "string" or GameData.Jobs[raw.job] == nil then
 		return false, string.format("อาชีพไม่ถูกต้อง (%s)", tostring(raw.job)), nil
+	end
+	if not isEnabledJob(raw.job) then
+		return false, string.format("อาชีพ '%s' ยังไม่เปิดใช้งาน", raw.job), nil
 	end
 	if type(raw.cardId) ~= "string" or GameData.Cards[raw.cardId] == nil then
 		return false, string.format("การ์ดไม่ถูกต้อง (%s)", tostring(raw.cardId)), nil
@@ -320,7 +350,7 @@ function GameData.ValidateTeleportData(raw: any): (boolean, string?, TeleportPay
 	end
 
 	return true, nil, {
-		v = GameData.TELEPORT_DATA_VERSION,
+		v = Constants.TELEPORT_DATA_VERSION,
 		province = raw.province,
 		job = raw.job,
 		cardId = raw.cardId,

@@ -5,6 +5,10 @@ export type ConstantsType = {
 	TIER_GOOD: number,
 	TIER_MID: number,
 	MAX_REROLLS: number,
+	LOBBY_PLACE_ID: number,
+	GAME_PLACE_ID: number,
+	TELEPORT_DATA_VERSION: number,
+	TELEPORT_RETRIES: number,
 	ENABLED_PROVINCES: { string },
 	ENABLED_JOBS: { string },
 }
@@ -24,6 +28,10 @@ local Constants: ConstantsType = table.freeze({
 	TIER_GOOD = 65,
 	TIER_MID = 40,
 	MAX_REROLLS = 1,
+	LOBBY_PLACE_ID = 0,
+	GAME_PLACE_ID = 0,
+	TELEPORT_DATA_VERSION = 1,
+	TELEPORT_RETRIES = 1,
 	ENABLED_PROVINCES = ENABLED_PROVINCES,
 	ENABLED_JOBS = ENABLED_JOBS,
 })

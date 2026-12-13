@@ -1,0 +1,31 @@
+--!strict
+
+export type ConstantsType = {
+	FUTURE_START: number,
+	TIER_GOOD: number,
+	TIER_MID: number,
+	MAX_REROLLS: number,
+	ENABLED_PROVINCES: { string },
+	ENABLED_JOBS: { string },
+}
+
+local ENABLED_PROVINCES: { string } = table.freeze({
+	"Bangkok",
+})
+
+local ENABLED_JOBS: { string } = table.freeze({
+	"Rider",
+	"Journalist",
+	"Conservationist",
+})
+
+local Constants: ConstantsType = table.freeze({
+	FUTURE_START = 50,
+	TIER_GOOD = 65,
+	TIER_MID = 40,
+	MAX_REROLLS = 1,
+	ENABLED_PROVINCES = ENABLED_PROVINCES,
+	ENABLED_JOBS = ENABLED_JOBS,
+})
+
+return Constants

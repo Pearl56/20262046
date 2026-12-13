@@ -45,7 +45,7 @@
 | 0.4 | ชุดทดสอบอัตโนมัติ | ทั้งสอง | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 0.1 | TestRunner + 5 ชุดเทสต์ (29/29 ผ่าน) |
 | 1.1 | GameData | Shared | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 0.1, 0.4 | ตรวจ ENABLED_* ใน TeleportData + เพิ่มเทสต์กรณีปฏิเสธครบแล้ว |
 | 1.2 | PlayerStateService | Game | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.1 | ทำเสร็จใน Studio + export ลง game/ แล้ว (รอ 1.1 ผ่าน) |
-| 1.3 | RoleService | Lobby | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.1 | ทำเสร็จใน Studio + export ลง lobby/ แล้ว (รอ 1.1 ผ่าน) |
+| 1.3 | RoleService | Lobby | เครื่อง 2 | กำลังทำ | lobby-1.3 | 1.1 | กำลังปรับให้ตรงสเปกฉบับ 2 (Lobby Stage, ClientReady, StartRequest, pure RollPair) |
 | 1.4 | UI เปิดไพ่ (เลือกเปิด 1 ใน 3) | Lobby | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.3 | เปลี่ยนเป็นเปิดไพ่ 1 ใน 3 และทดสอบใน Studio แล้ว (รอ 1.1 ผ่าน) |
 | 1.6 | CardService และหน้าเลือกการ์ด | Lobby | | ถูกบล็อก | | 1.3 | |
 | 1.7 | ย้ายข้ามแมพ (StartWorld + GameEntryService) | Lobby+Game | | ถูกบล็อก | | 1.2, 1.6 | ทำโดยคนเดียว หลังสองฝั่งเสร็จ |

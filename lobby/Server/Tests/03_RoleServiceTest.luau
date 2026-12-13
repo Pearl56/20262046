@@ -152,9 +152,10 @@ return function(test: TestFn)
 
 		-- 2. Stage = Lobby ส่ง Reroll / Confirm ต้องถูกเมิน แม้แก้ Attribute Stage เป็น Rolling
 		local p = makeMockPlayer(5002)
+		local pMock: any = p
 		RoleService.InitPlayer(p, Random.new(5002))
 		assert(RoleService.HandleClientReady(p, 1) == true, "ClientReady must succeed")
-		(p :: any):SetAttribute("Stage", "Rolling") -- ปลอม Attribute
+		pMock:SetAttribute("Stage", "Rolling") -- ปลอม Attribute
 		assert(RoleService.HandleReroll(p, 2) == false, "Reroll in Lobby must be ignored even if Attribute tampered")
 		assert(RoleService.HandleConfirm(p, 3) == false, "Confirm in Lobby must be ignored even if Attribute tampered")
 		assert(RoleService.GetStage(p) == "Lobby", "Server stage must still be Lobby")

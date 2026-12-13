@@ -1,0 +1,34 @@
+# ไฟล์ของระบบปฏิบัติการ
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ไฟล์ชั่วคราวและล็อกของ Roblox Studio
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm.lock
+*.rbxmx.lock
+
+# ผลลัพธ์จากเครื่องมือ (Rojo)
+sourcemap.json
+build/
+*.rbxlx.build
+
+# ข้อมูลลับ ห้ามอัปขึ้น Git เด็ดขาด
+.env
+.env.*
+*.key
+*.pem
+secrets/
+*token*.txt
+
+# ตั้งค่าเฉพาะเครื่อง
+.vscode/
+.idea/
+*.log
+
+# ไฟล์ Place ของ Studio (.rbxl)
+# ถ้าใช้ Rojo เป็นหลัก ให้เอาเครื่องหมาย # ข้างล่างออก เพื่อไม่ให้ไฟล์ Place ถูกอัปขึ้นตู้กลาง
+# (ไฟล์ .rbxl เป็นไฟล์ไบนารี รวมงานจากสองคนไม่ได้)
+# *.rbxl
+# *.rbxlx

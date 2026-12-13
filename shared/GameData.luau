@@ -65,6 +65,13 @@ export type NotebookUiText = {
 	StartSlotHint: string,
 	ResumeSlotHint: string,
 	EmptySlotText: string,
+	CatalogTitle: string,
+	CatalogProgressFormat: string,
+	UnownedBadge: string,
+	NextPageButton: string,
+	PrevPageButton: string,
+	UpcomingProvincesHeader: string,
+	PageIndicatorFormat: string,
 }
 
 export type UiTextData = {
@@ -251,6 +258,13 @@ local UiText: UiTextData = table.freeze({
 		StartSlotHint = "เริ่มเกม",
 		ResumeSlotHint = "เปิดผลสุ่ม",
 		EmptySlotText = "ว่าง",
+		CatalogTitle = "สแตมป์ที่ยังไม่ได้ครอบครอง",
+		CatalogProgressFormat = "สะสมแล้ว %d / %d ดวง",
+		UnownedBadge = "ยังไม่ครอบครอง",
+		NextPageButton = "ดูสแตมป์ทั้งหมด ›",
+		PrevPageButton = "‹ หน้าหลัก",
+		UpcomingProvincesHeader = "จังหวัดที่จะเปิดเร็วๆ นี้",
+		PageIndicatorFormat = "หน้า %d / %d",
 	}),
 })
 

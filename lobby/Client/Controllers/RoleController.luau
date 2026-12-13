@@ -12,13 +12,19 @@ export type RoleOfferPayload = {
 	rerollsLeft: number,
 }
 
-type CardPhase = "Hidden" | "Dealing" | "Choosing" | "Flipping" | "Revealed"
+export type RoleCallbacks = {
+	onOpened: (() -> ())?,
+	onDismissed: (() -> ())?,
+}
 
-type FateCardView = {
+type StampPhase = "Hidden" | "Dealing" | "Choosing" | "Flipping" | "Revealed"
+
+type FateStampView = {
 	index: number,
 	slot: Frame,
 	button: TextButton,
 	stroke: UIStroke,
+	innerMat: Frame,
 	backFace: Frame,
 	backHint: TextLabel,
 	frontFace: Frame,
@@ -33,9 +39,9 @@ local FONT_BOLD = Font.fromEnum(Enum.Font.BuilderSansBold)
 
 local COLOR_BACKDROP = Color3.fromRGB(10, 14, 24)
 local COLOR_PANEL = Color3.fromRGB(22, 28, 42)
-local COLOR_CARD_BACK = Color3.fromRGB(30, 41, 66)
-local COLOR_CARD_BACK_INNER = Color3.fromRGB(24, 33, 54)
-local COLOR_CARD_FRONT = Color3.fromRGB(38, 53, 82)
+local COLOR_STAMP_PAPER = Color3.fromRGB(244, 236, 216)
+local COLOR_STAMP_BACK = Color3.fromRGB(30, 42, 68)
+local COLOR_STAMP_FRONT = Color3.fromRGB(36, 52, 82)
 local COLOR_STROKE = Color3.fromRGB(72, 92, 130)
 local COLOR_ACCENT = Color3.fromRGB(245, 185, 66)
 local COLOR_TEXT_MAIN = Color3.fromRGB(244, 247, 252)
@@ -43,17 +49,24 @@ local COLOR_TEXT_MUTED = Color3.fromRGB(176, 190, 214)
 local COLOR_TEXT_DARK = Color3.fromRGB(18, 22, 32)
 local COLOR_BTN_START = Color3.fromRGB(38, 178, 134)
 local COLOR_BTN_REROLL = Color3.fromRGB(58, 72, 102)
+local COLOR_CLOSE_BG = Color3.fromRGB(48, 58, 82)
+local COLOR_CLOSE_HOVER = Color3.fromRGB(186, 66, 66)
 local COLOR_TAG_BG = Color3.fromRGB(45, 55, 78)
 local COLOR_DIVIDER = Color3.fromRGB(78, 98, 138)
 
-local CARD_COUNT = 3
+local STAMP_COUNT = 3
 local MIN_BUTTON_HEIGHT = 50 -- >= 44px สำหรับปุ่มกดบนมือถือ
-local CARD_DECK_HEIGHT = 205
+local STAMP_DECK_HEIGHT = 212
 
 local RoleController = {}
-RoleController.CARD_COUNT = CARD_COUNT
+RoleController.CARD_COUNT = STAMP_COUNT
+RoleController.STAMP_COUNT = STAMP_COUNT
 
 local started = false
+local callbacksRef: RoleCallbacks = {}
+local screenGuiRef: ScreenGui? = nil
+local currentOfferRef: RoleOfferPayload? = nil
+local reopenFn: (() -> boolean)? = nil
 
 local function makeCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -78,69 +91,72 @@ local function makeTextSizeConstraint(parent: Instance, minSize: number, maxSize
 	constraint.Parent = parent
 end
 
-local function createFateCard(parent: Instance, index: number, uiText: GameData.RoleUiText): FateCardView
+-- สร้างดวงสแตมป์ 1 ดวง (ขอบกระดาษแสตมป์สีครีม + กรอบในสีกรมท่า + ตราประทับ 2026)
+local function createFateStamp(parent: Instance, index: number, uiText: GameData.RoleUiText): FateStampView
 	local slot = Instance.new("Frame")
 	slot.Name = "CardSlot_" .. tostring(index)
 	slot.BackgroundTransparency = 1
-	slot.Size = UDim2.new(1 / CARD_COUNT, -8, 1, 0)
+	slot.Size = UDim2.new(1 / STAMP_COUNT, -8, 1, 0)
 	slot.LayoutOrder = index
 	slot.Parent = parent
 
+	-- กรอบนอกกระดาษสแตมป์
 	local button = Instance.new("TextButton")
 	button.Name = "CardButton"
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.Position = UDim2.fromScale(0.5, 0.5)
 	button.Size = UDim2.fromScale(1, 1)
-	button.BackgroundColor3 = COLOR_CARD_BACK
+	button.BackgroundColor3 = COLOR_STAMP_PAPER
 	button.BorderSizePixel = 0
 	button.Text = ""
 	button.AutoButtonColor = false
 	button.ClipsDescendants = true
 	button.Parent = slot
-	makeCorner(button, 14)
+	makeCorner(button, 10)
 	local stroke = makeStroke(button, COLOR_STROKE, 2, 0.15)
 
-	-- ด้านหลังไพ่ (คว่ำหน้า)
+	-- พื้นที่ภาพด้านในของสแตมป์ (เว้นขอบกระดาษสแตมป์รอบด้าน 7px)
+	local innerMat = Instance.new("Frame")
+	innerMat.Name = "StampInner"
+	innerMat.AnchorPoint = Vector2.new(0.5, 0.5)
+	innerMat.Position = UDim2.fromScale(0.5, 0.5)
+	innerMat.Size = UDim2.new(1, -14, 1, -14)
+	innerMat.BackgroundColor3 = COLOR_STAMP_BACK
+	innerMat.BorderSizePixel = 0
+	innerMat.Parent = button
+	makeCorner(innerMat, 7)
+	makeStroke(innerMat, COLOR_ACCENT, 1, 0.45)
+
+	-- ด้านหลังสแตมป์ (คว่ำหน้า)
 	local backFace = Instance.new("Frame")
 	backFace.Name = "BackFace"
 	backFace.Size = UDim2.fromScale(1, 1)
 	backFace.BackgroundTransparency = 1
 	backFace.BorderSizePixel = 0
-	backFace.Parent = button
-
-	local innerFrame = Instance.new("Frame")
-	innerFrame.Name = "InnerPattern"
-	innerFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	innerFrame.Position = UDim2.fromScale(0.5, 0.5)
-	innerFrame.Size = UDim2.new(1, -16, 1, -16)
-	innerFrame.BackgroundColor3 = COLOR_CARD_BACK_INNER
-	innerFrame.BorderSizePixel = 0
-	innerFrame.Parent = backFace
-	makeCorner(innerFrame, 10)
-	makeStroke(innerFrame, COLOR_ACCENT, 1, 0.55)
+	backFace.Parent = innerMat
 
 	local numberLabel = Instance.new("TextLabel")
-	numberLabel.Name = "CardNumber"
+	numberLabel.Name = "StampNumber"
 	numberLabel.BackgroundTransparency = 1
-	numberLabel.Position = UDim2.new(0, 6, 0, 10)
-	numberLabel.Size = UDim2.new(1, -12, 0, 22)
+	numberLabel.Position = UDim2.new(0, 6, 0, 8)
+	numberLabel.Size = UDim2.new(1, -12, 0, 20)
 	numberLabel.FontFace = FONT_MEDIUM
 	numberLabel.Text = string.format(uiText.CardNumberFormat, index)
 	numberLabel.TextColor3 = COLOR_TEXT_MUTED
-	numberLabel.TextSize = 14
+	numberLabel.TextSize = 13
 	numberLabel.TextXAlignment = Enum.TextXAlignment.Center
-	numberLabel.Parent = innerFrame
+	numberLabel.Parent = backFace
 
 	local emblem = Instance.new("Frame")
-	emblem.Name = "Emblem"
+	emblem.Name = "Postmark"
 	emblem.AnchorPoint = Vector2.new(0.5, 0.5)
-	emblem.Position = UDim2.fromScale(0.5, 0.5)
+	emblem.Position = UDim2.fromScale(0.5, 0.48)
 	emblem.Size = UDim2.fromOffset(56, 56)
-	emblem.BackgroundColor3 = COLOR_CARD_BACK
+	emblem.BackgroundColor3 = COLOR_PANEL
 	emblem.BorderSizePixel = 0
-	emblem.Parent = innerFrame
+	emblem.Parent = backFace
 	makeCorner(emblem, 28)
-	makeStroke(emblem, COLOR_ACCENT, 2, 0.2)
+	makeStroke(emblem, COLOR_ACCENT, 2, 0.15)
 
 	local emblemText = Instance.new("TextLabel")
 	emblemText.Name = "Mark"
@@ -150,86 +166,93 @@ local function createFateCard(parent: Instance, index: number, uiText: GameData.
 	emblemText.Text = "?"
 	emblemText.TextColor3 = COLOR_ACCENT
 	emblemText.TextSize = 30
-	emblemText.TextXAlignment = Enum.TextXAlignment.Center
-	emblemText.TextYAlignment = Enum.TextYAlignment.Center
 	emblemText.Parent = emblem
+
+	local yearTag = Instance.new("TextLabel")
+	yearTag.Name = "YearStamp"
+	yearTag.BackgroundTransparency = 1
+	yearTag.AnchorPoint = Vector2.new(0.5, 1)
+	yearTag.Position = UDim2.new(0.5, 0, 1, -26)
+	yearTag.Size = UDim2.new(1, -12, 0, 14)
+	yearTag.FontFace = FONT_BOLD
+	yearTag.Text = "2026"
+	yearTag.TextColor3 = COLOR_TEXT_MUTED
+	yearTag.TextTransparency = 0.35
+	yearTag.TextSize = 11
+	yearTag.Parent = backFace
 
 	local backHint = Instance.new("TextLabel")
 	backHint.Name = "BackHint"
 	backHint.BackgroundTransparency = 1
 	backHint.AnchorPoint = Vector2.new(0.5, 1)
-	backHint.Position = UDim2.new(0.5, 0, 1, -10)
-	backHint.Size = UDim2.new(1, -12, 0, 20)
+	backHint.Position = UDim2.new(0.5, 0, 1, -6)
+	backHint.Size = UDim2.new(1, -10, 0, 18)
 	backHint.FontFace = FONT_MEDIUM
 	backHint.Text = uiText.CardBackHint
 	backHint.TextColor3 = COLOR_ACCENT
-	backHint.TextSize = 13
 	backHint.TextScaled = true
-	backHint.TextXAlignment = Enum.TextXAlignment.Center
-	backHint.Parent = innerFrame
-	makeTextSizeConstraint(backHint, 10, 14)
+	backHint.Parent = backFace
+	makeTextSizeConstraint(backHint, 10, 13)
 
-	-- ด้านหน้าไพ่ (เปิดแสดงจังหวัดและอาชีพ)
+	-- ด้านหน้าสแตมป์ (เปิดแสดงจังหวัดและอาชีพ)
 	local frontFace = Instance.new("Frame")
 	frontFace.Name = "FrontFace"
 	frontFace.Size = UDim2.fromScale(1, 1)
 	frontFace.BackgroundTransparency = 1
 	frontFace.BorderSizePixel = 0
 	frontFace.Visible = false
-	frontFace.Parent = button
+	frontFace.Parent = innerMat
 
 	local frontPad = Instance.new("UIPadding")
-	frontPad.PaddingTop = UDim.new(0, 12)
-	frontPad.PaddingBottom = UDim.new(0, 12)
-	frontPad.PaddingLeft = UDim.new(0, 10)
-	frontPad.PaddingRight = UDim.new(0, 10)
+	frontPad.PaddingTop = UDim.new(0, 10)
+	frontPad.PaddingBottom = UDim.new(0, 10)
+	frontPad.PaddingLeft = UDim.new(0, 8)
+	frontPad.PaddingRight = UDim.new(0, 8)
 	frontPad.Parent = frontFace
 
 	local frontLayout = Instance.new("UIListLayout")
 	frontLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	frontLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	frontLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	frontLayout.Padding = UDim.new(0, 5)
+	frontLayout.Padding = UDim.new(0, 4)
 	frontLayout.Parent = frontFace
 
 	local badge = Instance.new("TextLabel")
 	badge.Name = "ChosenBadge"
 	badge.BackgroundColor3 = COLOR_ACCENT
-	badge.Size = UDim2.new(0.9, 0, 0, 22)
+	badge.Size = UDim2.new(0.94, 0, 0, 20)
 	badge.LayoutOrder = 1
 	badge.FontFace = FONT_BOLD
 	badge.Text = uiText.CardChosenBadge
 	badge.TextColor3 = COLOR_TEXT_DARK
-	badge.TextSize = 12
-	badge.TextXAlignment = Enum.TextXAlignment.Center
+	badge.TextScaled = true
 	badge.Parent = frontFace
-	makeCorner(badge, 6)
+	makeCorner(badge, 5)
+	makeTextSizeConstraint(badge, 9, 12)
 
 	local provinceTitle = Instance.new("TextLabel")
 	provinceTitle.Name = "ProvinceLabel"
 	provinceTitle.BackgroundTransparency = 1
-	provinceTitle.Size = UDim2.new(1, 0, 0, 16)
+	provinceTitle.Size = UDim2.new(1, 0, 0, 15)
 	provinceTitle.LayoutOrder = 2
 	provinceTitle.FontFace = FONT_MEDIUM
 	provinceTitle.Text = uiText.ProvinceLabel
 	provinceTitle.TextColor3 = COLOR_TEXT_MUTED
-	provinceTitle.TextSize = 12
-	provinceTitle.TextXAlignment = Enum.TextXAlignment.Center
+	provinceTitle.TextSize = 11
 	provinceTitle.Parent = frontFace
 
 	local provinceValue = Instance.new("TextLabel")
 	provinceValue.Name = "ProvinceValue"
 	provinceValue.BackgroundTransparency = 1
-	provinceValue.Size = UDim2.new(1, 0, 0, 32)
+	provinceValue.Size = UDim2.new(1, 0, 0, 30)
 	provinceValue.LayoutOrder = 3
 	provinceValue.FontFace = FONT_BOLD
 	provinceValue.Text = ""
 	provinceValue.TextColor3 = COLOR_TEXT_MAIN
 	provinceValue.TextScaled = true
 	provinceValue.TextWrapped = true
-	provinceValue.TextXAlignment = Enum.TextXAlignment.Center
 	provinceValue.Parent = frontFace
-	makeTextSizeConstraint(provinceValue, 12, 20)
+	makeTextSizeConstraint(provinceValue, 12, 19)
 
 	local divider = Instance.new("Frame")
 	divider.Name = "Divider"
@@ -242,30 +265,28 @@ local function createFateCard(parent: Instance, index: number, uiText: GameData.
 	local jobTitle = Instance.new("TextLabel")
 	jobTitle.Name = "JobLabel"
 	jobTitle.BackgroundTransparency = 1
-	jobTitle.Size = UDim2.new(1, 0, 0, 16)
+	jobTitle.Size = UDim2.new(1, 0, 0, 15)
 	jobTitle.LayoutOrder = 5
 	jobTitle.FontFace = FONT_MEDIUM
 	jobTitle.Text = uiText.JobLabel
 	jobTitle.TextColor3 = COLOR_TEXT_MUTED
-	jobTitle.TextSize = 12
-	jobTitle.TextXAlignment = Enum.TextXAlignment.Center
+	jobTitle.TextSize = 11
 	jobTitle.Parent = frontFace
 
 	local jobValue = Instance.new("TextLabel")
 	jobValue.Name = "JobValue"
 	jobValue.BackgroundTransparency = 1
-	jobValue.Size = UDim2.new(1, 0, 0, 32)
+	jobValue.Size = UDim2.new(1, 0, 0, 30)
 	jobValue.LayoutOrder = 6
 	jobValue.FontFace = FONT_BOLD
 	jobValue.Text = ""
 	jobValue.TextColor3 = COLOR_ACCENT
 	jobValue.TextScaled = true
 	jobValue.TextWrapped = true
-	jobValue.TextXAlignment = Enum.TextXAlignment.Center
 	jobValue.Parent = frontFace
-	makeTextSizeConstraint(jobValue, 12, 20)
+	makeTextSizeConstraint(jobValue, 12, 19)
 
-	-- ชั้นมืดทับไพ่ที่ไม่ได้เลือก
+	-- ชั้นมืดทับสแตมป์ที่ไม่ได้เลือก
 	local dimOverlay = Instance.new("Frame")
 	dimOverlay.Name = "DimOverlay"
 	dimOverlay.Size = UDim2.fromScale(1, 1)
@@ -275,13 +296,14 @@ local function createFateCard(parent: Instance, index: number, uiText: GameData.
 	dimOverlay.Visible = false
 	dimOverlay.ZIndex = 5
 	dimOverlay.Parent = button
-	makeCorner(dimOverlay, 14)
+	makeCorner(dimOverlay, 10)
 
 	return {
 		index = index,
 		slot = slot,
 		button = button,
 		stroke = stroke,
+		innerMat = innerMat,
 		backFace = backFace,
 		backHint = backHint,
 		frontFace = frontFace,
@@ -291,11 +313,30 @@ local function createFateCard(parent: Instance, index: number, uiText: GameData.
 	}
 end
 
-function RoleController.Start()
+function RoleController.IsOpen(): boolean
+	return screenGuiRef ~= nil and screenGuiRef.Enabled
+end
+
+function RoleController.HasPendingOffer(): boolean
+	return currentOfferRef ~= nil
+end
+
+function RoleController.ReopenPendingOffer(): boolean
+	if reopenFn then
+		return reopenFn()
+	end
+	return false
+end
+
+function RoleController.Start(callbacks: RoleCallbacks?)
 	if started then
+		if callbacks then
+			callbacksRef = callbacks
+		end
 		return
 	end
 	started = true
+	callbacksRef = callbacks or {}
 
 	local localPlayer = Players.LocalPlayer
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
@@ -306,7 +347,6 @@ function RoleController.Start()
 
 	local uiText = GameData.UiText.Role
 
-	-- สร้าง ScreenGui หลัก
 	local existingGui = playerGui:FindFirstChild("RoleRollGui")
 	if existingGui then
 		existingGui:Destroy()
@@ -319,13 +359,13 @@ function RoleController.Start()
 	screenGui.DisplayOrder = 20
 	screenGui.Enabled = false
 	screenGui.Parent = playerGui
+	screenGuiRef = screenGui
 
-	-- ใช้ TextButton ที่ตั้ง Modal = true เพื่อให้ปลดล็อกเมาส์กดไพ่ได้แม้ล็อกมุมมองบุคคลที่ 1 ในล็อบบี้
 	local backdrop = Instance.new("TextButton")
 	backdrop.Name = "Backdrop"
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.BackgroundColor3 = COLOR_BACKDROP
-	backdrop.BackgroundTransparency = 0.25
+	backdrop.BackgroundTransparency = 0.28
 	backdrop.BorderSizePixel = 0
 	backdrop.Text = ""
 	backdrop.AutoButtonColor = false
@@ -345,12 +385,12 @@ function RoleController.Start()
 	makeStroke(panel, COLOR_STROKE, 1.5, 0.15)
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MinSize = Vector2.new(310, 300)
-	sizeConstraint.MaxSize = Vector2.new(660, 680)
+	sizeConstraint.MinSize = Vector2.new(310, 310)
+	sizeConstraint.MaxSize = Vector2.new(680, 680)
 	sizeConstraint.Parent = panel
 
 	local panelPadding = Instance.new("UIPadding")
-	panelPadding.PaddingTop = UDim.new(0, 22)
+	panelPadding.PaddingTop = UDim.new(0, 20)
 	panelPadding.PaddingBottom = UDim.new(0, 22)
 	panelPadding.PaddingLeft = UDim.new(0, 20)
 	panelPadding.PaddingRight = UDim.new(0, 20)
@@ -362,18 +402,57 @@ function RoleController.Start()
 	panelLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	panelLayout.Parent = panel
 
+	-- แถบหัวข้อพร้อมปุ่มกากบาท (X) ออกด้านขวาบน
+	local headerRow = Instance.new("Frame")
+	headerRow.Name = "HeaderRow"
+	headerRow.BackgroundTransparency = 1
+	headerRow.Size = UDim2.new(1, 0, 0, 44)
+	headerRow.LayoutOrder = 1
+	headerRow.Parent = panel
+
 	local titleLabel = Instance.new("TextLabel")
 	titleLabel.Name = "Title"
 	titleLabel.BackgroundTransparency = 1
-	titleLabel.Size = UDim2.new(1, 0, 0, 34)
-	titleLabel.LayoutOrder = 1
+	titleLabel.Position = UDim2.fromOffset(48, 0)
+	titleLabel.Size = UDim2.new(1, -96, 1, 0)
 	titleLabel.FontFace = FONT_BOLD
 	titleLabel.Text = uiText.TitlePickCard
 	titleLabel.TextColor3 = COLOR_ACCENT
 	titleLabel.TextScaled = true
 	titleLabel.TextXAlignment = Enum.TextXAlignment.Center
-	titleLabel.Parent = panel
-	makeTextSizeConstraint(titleLabel, 18, 28)
+	titleLabel.Parent = headerRow
+	makeTextSizeConstraint(titleLabel, 16, 26)
+
+	local closeButton = Instance.new("TextButton")
+	closeButton.Name = "CloseButton"
+	closeButton.AnchorPoint = Vector2.new(1, 0.5)
+	closeButton.Position = UDim2.new(1, 0, 0.5, 0)
+	closeButton.Size = UDim2.fromOffset(44, 44)
+	closeButton.BackgroundColor3 = COLOR_CLOSE_BG
+	closeButton.BorderSizePixel = 0
+	closeButton.FontFace = FONT_BOLD
+	closeButton.Text = "X"
+	closeButton.TextColor3 = COLOR_TEXT_MAIN
+	closeButton.TextSize = 20
+	closeButton.AutoButtonColor = false
+	closeButton.Parent = headerRow
+	makeCorner(closeButton, 12)
+	makeStroke(closeButton, COLOR_STROKE, 1, 0.25)
+
+	closeButton.MouseEnter:Connect(function()
+		TweenService:Create(
+			closeButton,
+			TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ BackgroundColor3 = COLOR_CLOSE_HOVER }
+		):Play()
+	end)
+	closeButton.MouseLeave:Connect(function()
+		TweenService:Create(
+			closeButton,
+			TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ BackgroundColor3 = COLOR_CLOSE_BG }
+		):Play()
+	end)
 
 	local subtitleLabel = Instance.new("TextLabel")
 	subtitleLabel.Name = "Subtitle"
@@ -388,13 +467,13 @@ function RoleController.Start()
 	subtitleLabel.TextXAlignment = Enum.TextXAlignment.Center
 	subtitleLabel.Parent = panel
 
-	-- แถวไพ่ 3 ใบให้เลือกเปิด 1 ใน 3
-	local cardDeckRow = Instance.new("Frame")
-	cardDeckRow.Name = "CardDeckRow"
-	cardDeckRow.BackgroundTransparency = 1
-	cardDeckRow.Size = UDim2.new(1, 0, 0, CARD_DECK_HEIGHT)
-	cardDeckRow.LayoutOrder = 3
-	cardDeckRow.Parent = panel
+	-- แถวสแตมป์ 3 ดวงให้เลือกเปิด 1 ใน 3
+	local stampDeckRow = Instance.new("Frame")
+	stampDeckRow.Name = "CardDeckRow"
+	stampDeckRow.BackgroundTransparency = 1
+	stampDeckRow.Size = UDim2.new(1, 0, 0, STAMP_DECK_HEIGHT)
+	stampDeckRow.LayoutOrder = 3
+	stampDeckRow.Parent = panel
 
 	local deckLayout = Instance.new("UIListLayout")
 	deckLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -402,14 +481,14 @@ function RoleController.Start()
 	deckLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	deckLayout.Padding = UDim.new(0, 12)
 	deckLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	deckLayout.Parent = cardDeckRow
+	deckLayout.Parent = stampDeckRow
 
-	local fateCards: { FateCardView } = {}
-	for i = 1, CARD_COUNT do
-		table.insert(fateCards, createFateCard(cardDeckRow, i, uiText))
+	local fateStamps: { FateStampView } = {}
+	for i = 1, STAMP_COUNT do
+		table.insert(fateStamps, createFateStamp(stampDeckRow, i, uiText))
 	end
 
-	-- แผงรายละเอียดผลลัพธ์ (แสดงหลังผู้เล่นเปิดไพ่)
+	-- แผงรายละเอียดผลลัพธ์ (แสดงหลังผู้เล่นเปิดสแตมป์)
 	local detailsFrame = Instance.new("Frame")
 	detailsFrame.Name = "Details"
 	detailsFrame.BackgroundTransparency = 1
@@ -511,9 +590,8 @@ function RoleController.Start()
 
 	-- สถานะภายในของ UI
 	local offerToken = 0
-	local phase: CardPhase = "Hidden"
+	local phase: StampPhase = "Hidden"
 	local requestInFlight = false
-	local currentOffer: RoleOfferPayload? = nil
 	local lastOfferKey: string? = nil
 
 	local function setActionButtonsInteractable(canInteract: boolean)
@@ -553,24 +631,24 @@ function RoleController.Start()
 		end
 	end
 
-	local function resetCardsFaceDown()
-		for _, cardView in ipairs(fateCards) do
-			cardView.button.Position = UDim2.new(0.5, 0, 0.5, 18)
-			cardView.button.Size = UDim2.fromScale(0.92, 0.92)
-			cardView.button.BackgroundColor3 = COLOR_CARD_BACK
-			cardView.button.Active = false
-			cardView.stroke.Color = COLOR_STROKE
-			cardView.stroke.Thickness = 2
-			cardView.stroke.Transparency = 0.15
-			cardView.backFace.Visible = true
-			cardView.backHint.Visible = true
-			cardView.frontFace.Visible = false
-			cardView.dimOverlay.Visible = false
-			cardView.dimOverlay.BackgroundTransparency = 1
+	local function resetStampsFaceDown()
+		for _, stampView in ipairs(fateStamps) do
+			stampView.button.Position = UDim2.new(0.5, 0, 0.5, 18)
+			stampView.button.Size = UDim2.fromScale(0.92, 0.92)
+			stampView.button.Active = false
+			stampView.innerMat.BackgroundColor3 = COLOR_STAMP_BACK
+			stampView.stroke.Color = COLOR_STROKE
+			stampView.stroke.Thickness = 2
+			stampView.stroke.Transparency = 0.15
+			stampView.backFace.Visible = true
+			stampView.backHint.Visible = true
+			stampView.frontFace.Visible = false
+			stampView.dimOverlay.Visible = false
+			stampView.dimOverlay.BackgroundTransparency = 1
 		end
 	end
 
-	local function revealCard(chosenCard: FateCardView)
+	local function revealStamp(chosenStamp: FateStampView)
 		if phase ~= "Choosing" or requestInFlight then
 			return
 		end
@@ -578,7 +656,7 @@ function RoleController.Start()
 			return
 		end
 
-		local offer = currentOffer
+		local offer = currentOfferRef
 		if not offer then
 			return
 		end
@@ -591,18 +669,16 @@ function RoleController.Start()
 		phase = "Flipping"
 		local myToken = offerToken
 
-		-- ล็อกการกดไพ่ทุกใบ
-		for _, cardView in ipairs(fateCards) do
-			cardView.button.Active = false
+		for _, stampView in ipairs(fateStamps) do
+			stampView.button.Active = false
 		end
 
-		-- ลดความเด่นของไพ่ 2 ใบที่ไม่ได้เลือก
-		for _, cardView in ipairs(fateCards) do
-			if cardView ~= chosenCard then
-				cardView.backHint.Visible = false
-				cardView.dimOverlay.Visible = true
+		for _, stampView in ipairs(fateStamps) do
+			if stampView ~= chosenStamp then
+				stampView.backHint.Visible = false
+				stampView.dimOverlay.Visible = true
 				TweenService:Create(
-					cardView.button,
+					stampView.button,
 					TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 					{
 						Position = UDim2.fromScale(0.5, 0.5),
@@ -610,58 +686,54 @@ function RoleController.Start()
 					}
 				):Play()
 				TweenService:Create(
-					cardView.dimOverlay,
+					stampView.dimOverlay,
 					TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 					{ BackgroundTransparency = 0.45 }
 				):Play()
-				cardView.stroke.Transparency = 0.65
+				stampView.stroke.Transparency = 0.65
 			end
 		end
 
-		-- เตรียมข้อความด้านหน้าของไพ่ที่เลือก
-		chosenCard.provinceValue.Text = provinceData.nameTh
-		chosenCard.jobValue.Text = jobData.nameTh
+		chosenStamp.provinceValue.Text = provinceData.nameTh
+		chosenStamp.jobValue.Text = jobData.nameTh
 
 		task.spawn(function()
 			-- ขั้น 1: พลิกระนาบแนวนอนหุบเข้าแกนกลาง
-			local flipClose = TweenService:Create(
-				chosenCard.button,
+			TweenService:Create(
+				chosenStamp.button,
 				TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 				{
 					Position = UDim2.new(0.5, 0, 0.5, -4),
 					Size = UDim2.fromScale(0.02, 1.02),
 				}
-			)
-			flipClose:Play()
+			):Play()
 			task.wait(0.18)
 			if myToken ~= offerToken then
 				return
 			end
 
-			-- สลับเป็นด้านหน้าไพ่พร้อมขอบสีทอง
-			chosenCard.button.BackgroundColor3 = COLOR_CARD_FRONT
-			chosenCard.backFace.Visible = false
-			chosenCard.frontFace.Visible = true
-			chosenCard.stroke.Color = COLOR_ACCENT
-			chosenCard.stroke.Thickness = 2.5
-			chosenCard.stroke.Transparency = 0
+			-- สลับเป็นด้านหน้าสแตมป์พร้อมกรอบสีทอง
+			chosenStamp.innerMat.BackgroundColor3 = COLOR_STAMP_FRONT
+			chosenStamp.backFace.Visible = false
+			chosenStamp.frontFace.Visible = true
+			chosenStamp.stroke.Color = COLOR_ACCENT
+			chosenStamp.stroke.Thickness = 2.5
+			chosenStamp.stroke.Transparency = 0
 
-			-- ขั้น 2: กางไพ่ด้านหน้าออก
-			local flipOpen = TweenService:Create(
-				chosenCard.button,
+			-- ขั้น 2: กางด้านหน้าสแตมป์ออก
+			TweenService:Create(
+				chosenStamp.button,
 				TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 				{
 					Position = UDim2.fromScale(0.5, 0.5),
 					Size = UDim2.fromScale(1, 1),
 				}
-			)
-			flipOpen:Play()
+			):Play()
 			task.wait(0.24)
 			if myToken ~= offerToken then
 				return
 			end
 
-			-- แสดงรายละเอียดอาชีพ ปัญหาจังหวัด และปุ่มยืนยัน/สุ่มใหม่
 			titleLabel.Text = uiText.TitleResult
 			subtitleLabel.Visible = false
 			jobDescLabel.Text = jobData.descTh
@@ -684,36 +756,35 @@ function RoleController.Start()
 		end)
 	end
 
-	-- เชื่อมต่อ hover และการแตะเปิดไพ่ทั้ง 3 ใบ
-	for _, cardView in ipairs(fateCards) do
-		cardView.button.MouseEnter:Connect(function()
+	for _, stampView in ipairs(fateStamps) do
+		stampView.button.MouseEnter:Connect(function()
 			if phase ~= "Choosing" then
 				return
 			end
-			cardView.stroke.Color = COLOR_ACCENT
-			cardView.stroke.Transparency = 0
+			stampView.stroke.Color = COLOR_ACCENT
+			stampView.stroke.Transparency = 0
 			TweenService:Create(
-				cardView.button,
+				stampView.button,
 				TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 				{ Position = UDim2.new(0.5, 0, 0.5, -6), Size = UDim2.fromScale(1.03, 1.03) }
 			):Play()
 		end)
 
-		cardView.button.MouseLeave:Connect(function()
+		stampView.button.MouseLeave:Connect(function()
 			if phase ~= "Choosing" then
 				return
 			end
-			cardView.stroke.Color = COLOR_STROKE
-			cardView.stroke.Transparency = 0.15
+			stampView.stroke.Color = COLOR_STROKE
+			stampView.stroke.Transparency = 0.15
 			TweenService:Create(
-				cardView.button,
+				stampView.button,
 				TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 				{ Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }
 			):Play()
 		end)
 
-		cardView.button.Activated:Connect(function()
-			revealCard(cardView)
+		stampView.button.Activated:Connect(function()
+			revealStamp(stampView)
 		end)
 	end
 
@@ -730,38 +801,40 @@ function RoleController.Start()
 			return
 		end
 		lastOfferKey = offerKey
-		currentOffer = offer
+		currentOfferRef = offer
 
 		offerToken += 1
 		local myToken = offerToken
 		phase = "Dealing"
 		requestInFlight = false
 
-		-- รีเซ็ตหน้าจอเป็นโหมดเลือกไพ่ 1 ใน 3
 		screenGui.Enabled = true
+		if callbacksRef.onOpened then
+			callbacksRef.onOpened()
+		end
+
 		titleLabel.Text = uiText.TitlePickCard
 		subtitleLabel.Text = uiText.SubtitlePickCard
 		subtitleLabel.Visible = true
 		detailsFrame.Visible = false
 		buttonsRow.Visible = false
 		setActionButtonsInteractable(false)
-		resetCardsFaceDown()
+		resetStampsFaceDown()
 
-		-- แจกไพ่ทีละใบอย่างนุ่มนวล
 		task.spawn(function()
-			for i, cardView in ipairs(fateCards) do
+			for i, stampView in ipairs(fateStamps) do
 				if myToken ~= offerToken then
 					return
 				end
 				TweenService:Create(
-					cardView.button,
+					stampView.button,
 					TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 					{
 						Position = UDim2.fromScale(0.5, 0.5),
 						Size = UDim2.fromScale(1, 1),
 					}
 				):Play()
-				if i < #fateCards then
+				if i < #fateStamps then
 					task.wait(0.08)
 				end
 			end
@@ -771,12 +844,42 @@ function RoleController.Start()
 				return
 			end
 
-			for _, cardView in ipairs(fateCards) do
-				cardView.button.Active = true
+			for _, stampView in ipairs(fateStamps) do
+				stampView.button.Active = true
 			end
 			phase = "Choosing"
 		end)
 	end
+
+	-- เปิดหน้าสุ่มกลับมาแสดงผลเดิม (เมื่อผู้เล่นกดกากบาทออกแล้วกลับมากดปุ่ม + ใหม่)
+	reopenFn = function(): boolean
+		if currentOfferRef == nil or localPlayer:GetAttribute("Stage") ~= "Rolling" then
+			return false
+		end
+		screenGui.Enabled = true
+		if callbacksRef.onOpened then
+			callbacksRef.onOpened()
+		end
+		if phase == "Hidden" or phase == "Dealing" then
+			lastOfferKey = nil
+			presentOffer(currentOfferRef)
+		end
+		return true
+	end
+
+	-- ปุ่มกากบาท (X) ออกจากหน้าสุ่มกลับไปดูสมุดบันทึก (ยังคงผลสุ่มฝั่งเซิร์ฟเวอร์ไว้เพื่อกันการรีสุ่มฟรี)
+	closeButton.Activated:Connect(function()
+		if requestInFlight then
+			return
+		end
+		if phase == "Flipping" then
+			return
+		end
+		screenGui.Enabled = false
+		if callbacksRef.onDismissed then
+			callbacksRef.onDismissed()
+		end
+	end)
 
 	rerollButton.Activated:Connect(function()
 		if phase ~= "Revealed" or requestInFlight then
@@ -818,6 +921,8 @@ function RoleController.Start()
 			offerToken += 1
 			phase = "Hidden"
 			requestInFlight = false
+			currentOfferRef = nil
+			lastOfferKey = nil
 			screenGui.Enabled = false
 		end
 	end

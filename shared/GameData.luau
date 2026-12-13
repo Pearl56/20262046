@@ -57,8 +57,19 @@ export type RoleUiText = {
 	RerollButtonFormat: string,
 }
 
+export type NotebookUiText = {
+	ProfileTitle: string,
+	ProfileSubtitle: string,
+	MedalsHeader: string,
+	StampsHeader: string,
+	StartSlotHint: string,
+	ResumeSlotHint: string,
+	EmptySlotText: string,
+}
+
 export type UiTextData = {
 	Role: RoleUiText,
+	Notebook: NotebookUiText,
 }
 
 local VALID_ENDINGS: { [string]: boolean } = table.freeze({
@@ -220,17 +231,26 @@ local Cards: { [string]: CardData } = {
 
 local UiText: UiTextData = table.freeze({
 	Role = table.freeze({
-		TitlePickCard = "เลือกเปิดไพ่ชีวิต 1 ใน 3 ใบ",
-		SubtitlePickCard = "แตะไพ่ 1 ใบเพื่อเปิดดูจังหวัดและอาชีพของคุณ",
-		TitleResult = "คุณคือ...",
-		CardNumberFormat = "ใบที่ %d",
+		TitlePickCard = "เลือกเปิดสแตมป์ชีวิต 1 ใน 3 ดวง",
+		SubtitlePickCard = "แตะสแตมป์ 1 ดวงเพื่อเปิดดูจังหวัดและอาชีพสำหรับแปะลงสมุด",
+		TitleResult = "สแตมป์ชีวิตของคุณคือ...",
+		CardNumberFormat = "ดวงที่ %d",
 		CardBackHint = "แตะเพื่อเปิด",
-		CardChosenBadge = "ใบที่เลือก",
+		CardChosenBadge = "สแตมป์ที่เลือก",
 		ProvinceLabel = "จังหวัด",
 		JobLabel = "อาชีพ",
 		ProblemsHeader = "ปัญหาหลักของจังหวัด",
 		StartButton = "เริ่ม",
 		RerollButtonFormat = "สุ่มใหม่ (เหลือ %d)",
+	}),
+	Notebook = table.freeze({
+		ProfileTitle = "โปรไฟล์ผู้เล่น",
+		ProfileSubtitle = "บันทึกชีวิตคนไทย 2026–2046",
+		MedalsHeader = "เหรียญตราสะสม",
+		StampsHeader = "สมุดสะสมสแตมป์ (3×4)",
+		StartSlotHint = "เริ่มเกม",
+		ResumeSlotHint = "เปิดผลสุ่ม",
+		EmptySlotText = "ว่าง",
 	}),
 })
 

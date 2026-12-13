@@ -11,6 +11,11 @@ local Workspace = game:GetService("Workspace")
 export type CameraView = "Center" | "Desk" | "Left" | "Right"
 export type NavDirection = "Left" | "Right" | "Down" | "Up"
 
+export type LobbyCallbacks = {
+	onNotebookOpenRequested: (() -> ())?,
+	isModalUiOpen: (() -> boolean)?,
+}
+
 type ViewPose = {
 	cframe: CFrame,
 	fov: number,
@@ -70,6 +75,10 @@ LobbyController.VIEWS = VIEWS
 
 local started = false
 local clientReadySent = false
+local callbacksRef: LobbyCallbacks = {}
+local returnToDeskFn: (() -> ())? = nil
+local refreshNavFn: (() -> ())? = nil
+local fireStartRequestFn: (() -> ())? = nil
 
 -- ฟังก์ชันล้วนคำนวณมุมมองถัดไปเมื่อกดลูกศร (ใช้ทดสอบได้โดยไม่ใช้ Player จริง)
 function LobbyController.GetNextView(currentView: CameraView, direction: NavDirection): CameraView?
@@ -238,11 +247,33 @@ local function buildCameraPoses(origin: Vector3): { [CameraView]: ViewPose }
 	}
 end
 
-function LobbyController.Start()
+function LobbyController.ReturnToDesk()
+	if returnToDeskFn then
+		returnToDeskFn()
+	end
+end
+
+function LobbyController.RefreshNavigation()
+	if refreshNavFn then
+		refreshNavFn()
+	end
+end
+
+function LobbyController.RequestStartGame()
+	if fireStartRequestFn then
+		fireStartRequestFn()
+	end
+end
+
+function LobbyController.Start(callbacks: LobbyCallbacks?)
 	if started then
+		if callbacks then
+			callbacksRef = callbacks
+		end
 		return
 	end
 	started = true
+	callbacksRef = callbacks or {}
 
 	local localPlayer = Players.LocalPlayer
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
@@ -374,9 +405,20 @@ function LobbyController.Start()
 		end
 	end
 
-	local function refreshArrowVisibility()
+	local function canExploreRoom(): boolean
 		local stage = localPlayer:GetAttribute("Stage")
-		local canNavigate = (stage == nil or stage == "Lobby")
+		local stageAllows = (stage == nil or stage == "Lobby" or stage == "Rolling")
+		if not stageAllows then
+			return false
+		end
+		if callbacksRef.isModalUiOpen and callbacksRef.isModalUiOpen() then
+			return false
+		end
+		return true
+	end
+
+	local function refreshArrowVisibility()
+		local canNavigate = canExploreRoom()
 		navGui.Enabled = canNavigate
 		if not canNavigate then
 			clearHover()
@@ -388,6 +430,7 @@ function LobbyController.Start()
 			widget.button.Visible = hasTarget
 		end
 	end
+	refreshNavFn = refreshArrowVisibility
 
 	local function transitionToView(targetView: CameraView, durationOverride: number?)
 		local pose = poses[targetView]
@@ -426,8 +469,7 @@ function LobbyController.Start()
 	end
 
 	local function navigate(direction: NavDirection)
-		local stage = localPlayer:GetAttribute("Stage")
-		if stage ~= nil and stage ~= "Lobby" then
+		if not canExploreRoom() then
 			return
 		end
 		local nextView = LobbyController.GetNextView(currentView, direction)
@@ -436,13 +478,11 @@ function LobbyController.Start()
 		end
 	end
 
-	for direction, widget in pairs(arrows) do
-		widget.button.Activated:Connect(function()
-			navigate(direction)
-		end)
+	returnToDeskFn = function()
+		transitionToView("Desk", 0.36)
 	end
 
-	local function triggerNotebookStart()
+	fireStartRequestFn = function()
 		local now = os.clock()
 		if (now - lastStartRequestAt) < START_REQUEST_DEBOUNCE then
 			return
@@ -451,12 +491,26 @@ function LobbyController.Start()
 			return
 		end
 		lastStartRequestAt = now
-		clearHover()
+		startRequestRemote:FireServer()
+	end
 
-		-- แอนิเมชันซูมเข้าสมุดบันทึกสั้นๆ ก่อนเปิดหน้าเปิดไพ่ 1 ใน 3
+	for direction, widget in pairs(arrows) do
+		widget.button.Activated:Connect(function()
+			navigate(direction)
+		end)
+	end
+
+	local function triggerNotebookOpen()
+		if not canExploreRoom() then
+			return
+		end
+		clearHover()
+		navGui.Enabled = false
+
+		-- ซูมกล้องเข้าหาสมุดบันทึกอย่างนุ่มนวลแล้วค่อยๆ กางสมุดออก
 		if notebook and notebook:IsA("BasePart") then
 			local focusCFrame = CFrame.lookAt(
-				notebook.Position + Vector3.new(0, 2.2, 1.4),
+				notebook.Position + Vector3.new(0, 2.35, 1.35),
 				notebook.Position
 			)
 			if activeCFrameTween then
@@ -465,17 +519,19 @@ function LobbyController.Start()
 			if activeFovTween then
 				activeFovTween:Cancel()
 			end
-			local info = TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local info = TweenInfo.new(0.32, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			activeCFrameTween = TweenService:Create(camCFrameValue, info, { Value = focusCFrame })
-			activeFovTween = TweenService:Create(camFovValue, info, { Value = 44 })
+			activeFovTween = TweenService:Create(camFovValue, info, { Value = 45 })
 			;(activeCFrameTween :: Tween):Play()
 			;(activeFovTween :: Tween):Play()
 		end
 
 		task.spawn(function()
-			task.wait(0.2)
-			if localPlayer:GetAttribute("Stage") == "Lobby" then
-				startRequestRemote:FireServer()
+			task.wait(0.22)
+			if callbacksRef.onNotebookOpenRequested then
+				callbacksRef.onNotebookOpenRequested()
+			else
+				LobbyController.RequestStartGame()
 			end
 		end)
 	end
@@ -584,10 +640,10 @@ function LobbyController.Start()
 			setCharacterHiddenLocally(localPlayer.Character, true)
 		end
 
-		-- Parallax นุ่มนวลตามตำแหน่งเมาส์เฉพาะตอนอยู่ Stage Lobby และไม่ได้กำลังเลื่อนกล้อง
+		-- Parallax นุ่มนวลตามตำแหน่งเมาส์เฉพาะตอนกำลังสำรวจห้องและไม่ได้เลื่อนกล้อง
 		local targetX = 0
 		local targetY = 0
-		if (stage == nil or stage == "Lobby") and not isTransitioning then
+		if canExploreRoom() and not isTransitioning then
 			local viewport = camera.ViewportSize
 			if viewport.X > 0 and viewport.Y > 0 then
 				local mousePos = UserInputService:GetMouseLocation()
@@ -638,8 +694,7 @@ function LobbyController.Start()
 		if gameProcessed then
 			return
 		end
-		local stage = localPlayer:GetAttribute("Stage")
-		if stage ~= nil and stage ~= "Lobby" then
+		if not canExploreRoom() then
 			return
 		end
 
@@ -673,7 +728,7 @@ function LobbyController.Start()
 				-- ก้มมองโต๊ะทำงานก่อน แล้วค่อยกดเลือกเปิดสมุดบันทึก
 				transitionToView("Desk")
 			elseif targetKind == "Notebook" then
-				triggerNotebookStart()
+				triggerNotebookOpen()
 			elseif targetKind == "DeskLamp" then
 				toggleDeskLamp()
 			elseif targetKind == "ProvinceNote" or targetKind == "CollectionSlot" then
@@ -704,7 +759,7 @@ function LobbyController.Start()
 	if startPrompt and startPrompt:IsA("ProximityPrompt") then
 		startPrompt.Enabled = false
 		startPrompt.Triggered:Connect(function()
-			triggerNotebookStart()
+			triggerNotebookOpen()
 		end)
 	end
 

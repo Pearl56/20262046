@@ -46,7 +46,7 @@
 | 1.1 | GameData | Shared | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 0.1, 0.4 | ผ่านและ merge เข้า main แล้ว |
 | 1.2 | PlayerStateService | Game | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 1.1 | ผ่านการตรวจแล้ว |
 | 1.3 | RoleService | Lobby | เครื่อง 2 | ผ่าน | lobby-1.3 | 1.1 | ผ่านและ merge เข้า main แล้ว |
-| 1.4 | UI เปิดไพ่ (เลือกเปิด 1 ใน 3) + ห้องล็อบบี้ 1st-Person | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.4 | 1.3 | สร้างห้องทำงานล็อบบี้ 1st-person + LobbyController (ClientReady/StartRequest/Notebook) + RoleController Modal, 32/32 ผ่าน |
+| 1.4 | ห้องล็อบบี้ 1st-Person + สมุดบันทึก 3×4 + สุ่มสแตมป์ 1 ใน 3 | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.4 | 1.3 | กล้อง 4 มุม + แอนิเมชันกางสมุดช้าๆ (โปรไฟล์/เหรียญตรา/ตาราง 3×4 ปุ่ม +) + สุ่มสแตมป์ 1 ใน 3 พร้อมปุ่ม X, 32/32 ผ่าน |
 | 1.6 | CardService และหน้าเลือกการ์ด | Lobby | | ยังไม่เริ่ม | | 1.3 | ปลดล็อกแล้วหลัง 1.3 ผ่าน |
 | 1.7 | ย้ายข้ามแมพ (StartWorld + GameEntryService) | Lobby+Game | | ถูกบล็อก | | 1.2, 1.6 | ทำโดยคนเดียว หลังสองฝั่งเสร็จ |
 | 1.5 | HUD พื้นฐาน | Game | | ถูกบล็อก | | 1.2, 1.7 | |
@@ -102,6 +102,7 @@
 
 รูปแบบ: `วันที่ เวลา · ชื่อ · ข้อ · ทำอะไรไปแล้ว · ที่ค้าง`
 
+- `2026-12-13 15:16 · Antigravity (เครื่อง 2) · 1.4 · เพิ่ม NotebookController แอนิเมชันกางสมุดช้าๆ (หน้าซ้าย: โปรไฟล์ผู้เล่น+อวาตาร์+6 ช่องเหรียญตรา, หน้าขวา: ตารางสแตมป์ 3×4 ช่องแรกมีปุ่ม + เริ่มเกม + ปุ่ม X ปิดสมุด), ปรับ RoleController จากไพ่เป็นสแตมป์ 1 ใน 3 ดวงพร้อมปุ่มกากบาท X ออก (กลับไปสมุดโดยคงผลสุ่มเดิมกันรีสุ่มฟรี), อัปเดตข้อความภาษาไทยใน GameData.UiText, ซิงก์ Studio (v22) และทดสอบครบทุกขั้นตอนใน Play Mode (32/32 ผ่าน ไม่มี error) บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
 - `2026-12-13 14:58 · Antigravity (เครื่อง 2) · 1.4 · อัปเกรดห้องทำงานล็อบบี้เป็นกล้อง Scriptable 4 มุมมองพร้อมแอนิเมชันแพน/ก้ม (Center/Desk/Left/Right) + ลูกศรจางๆ ซ้าย/ขวา/ล่าง/บน + Parallax เบาๆ + ไฮไลต์และคลิกวัตถุบนโต๊ะ (ก้มมองโต๊ะก่อนแล้วคลิกสมุดบันทึกซูมเข้าเปิดไพ่ 1 ใน 3, โคมไฟเปิด/ปิดได้) + ตกแต่งโต๊ะ/แผนผัง 4 จังหวัด/ชั้นสะสม/หน้าต่างเมือง และทดสอบครบทุกมุมใน Play Mode (32/32 ผ่าน ไม่มี error) บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
 - `2026-12-13 14:28 · Antigravity (เครื่อง 2) · 1.4 · อัปเดต 0.1-1.3 เป็นผ่านตามเจ้าของโปรเจกต์, เพิ่มผังห้องทำงานล็อบบี้ 1st-person ลงใน SPEC_PHASE_0_1.md, สร้างห้องทำงาน Workspace.Lobby (Desk/Notebook ProximityPrompt/CityWindow/MissionBoard/CollectionShelf/LobbySeat), สร้าง LobbyController เชื่อม ClientReady/StartRequest/LockFirstPerson, ปรับ RoleController ให้ Modal=true ปลดล็อกเมาส์เปิดไพ่ 1 ใน 3, เพิ่มเทสต์ใน 04_RoleUiTest (32/32 ผ่าน ไม่มี error), บันทึก Studio และเขียนรายงานที่ docs/reports/1.4.md บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
 - `2026-12-13 14:15 · Antigravity (เครื่อง 2) · 1.3 · ปรับ RoleService และ 03_RoleServiceTest ตามสเปกฉบับ 2 (Lobby Stage, ClientReady, StartRequest, pure RollPair, เก็บประวัติคู่ทั้งหมด, ลบ PlayerStateService ออก, ไม่อ่าน Stage จาก Attribute, ตรวจ extra args + debounce ต่อผู้เล่น), ซิงก์ Studio และรัน TestRunner ผ่าน 31/31 ไม่มี error, เขียนรายงานที่ docs/reports/1.3.md บน branch lobby-1.3 · รอตรวจและ merge เข้า main (UI เดิมข้อ 1.4 รอปรับส่ง ClientReady/StartRequest)`

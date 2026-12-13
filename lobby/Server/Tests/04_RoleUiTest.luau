@@ -29,6 +29,16 @@ return function(test: TestFn)
 
 		local formattedReroll = string.format(roleText.RerollButtonFormat, 1)
 		assert(string.find(formattedReroll, "1", 1, true) ~= nil, "RerollButtonFormat must format reroll count")
+
+		local nbText = GameData.UiText.Notebook
+		assert(nbText ~= nil, "GameData.UiText.Notebook missing")
+		assert(type(nbText.ProfileTitle) == "string" and nbText.ProfileTitle ~= "", "Notebook.ProfileTitle missing")
+		assert(type(nbText.ProfileSubtitle) == "string" and nbText.ProfileSubtitle ~= "", "Notebook.ProfileSubtitle missing")
+		assert(type(nbText.MedalsHeader) == "string" and nbText.MedalsHeader ~= "", "Notebook.MedalsHeader missing")
+		assert(type(nbText.StampsHeader) == "string" and nbText.StampsHeader ~= "", "Notebook.StampsHeader missing")
+		assert(type(nbText.StartSlotHint) == "string" and nbText.StartSlotHint ~= "", "Notebook.StartSlotHint missing")
+		assert(type(nbText.ResumeSlotHint) == "string" and nbText.ResumeSlotHint ~= "", "Notebook.ResumeSlotHint missing")
+		assert(type(nbText.EmptySlotText) == "string" and nbText.EmptySlotText ~= "", "Notebook.EmptySlotText missing")
 	end)
 
 	test("Client has ClientMain and Controllers.RoleController configured for 3 cards", function()
@@ -44,8 +54,19 @@ return function(test: TestFn)
 		assert(roleControllerScript and roleControllerScript:IsA("ModuleScript"), "RoleController ModuleScript missing")
 
 		local roleController = require(roleControllerScript)
-		assert(roleController.CARD_COUNT == 3, "RoleController.CARD_COUNT must be 3")
+		assert(roleController.CARD_COUNT == 3 and roleController.STAMP_COUNT == 3, "RoleController must be configured for 3 stamps")
 		assert(type(roleController.Start) == "function", "RoleController.Start must be a function")
+		assert(type(roleController.ReopenPendingOffer) == "function", "RoleController.ReopenPendingOffer must be a function")
+
+		local notebookControllerScript = controllers:FindFirstChild("NotebookController")
+		assert(notebookControllerScript and notebookControllerScript:IsA("ModuleScript"), "NotebookController ModuleScript missing")
+		local notebookController = require(notebookControllerScript)
+		assert(notebookController.GRID_COLS == 3 and notebookController.GRID_ROWS == 4, "NotebookController must use 3x4 stamp grid")
+		assert(notebookController.TOTAL_SLOTS == 12, "NotebookController.TOTAL_SLOTS must be 12")
+		assert(notebookController.MEDAL_SLOTS >= 1, "NotebookController must define medal slots")
+		assert(type(notebookController.Start) == "function", "NotebookController.Start must be a function")
+		assert(type(notebookController.Open) == "function", "NotebookController.Open must be a function")
+		assert(type(notebookController.Close) == "function", "NotebookController.Close must be a function")
 
 		local lobbyControllerScript = controllers:FindFirstChild("LobbyController")
 		assert(lobbyControllerScript and lobbyControllerScript:IsA("ModuleScript"), "LobbyController ModuleScript missing")

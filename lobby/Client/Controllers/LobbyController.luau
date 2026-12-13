@@ -101,24 +101,11 @@ local function setCharacterHiddenLocally(character: Model, hidden: boolean)
 	end
 end
 
-local function seatCharacterInLobby(character: Model, seat: Seat)
-	local humanoid = character:WaitForChild("Humanoid", 5)
-	local rootPart = character:WaitForChild("HumanoidRootPart", 5)
-	if not (humanoid and humanoid:IsA("Humanoid") and rootPart and rootPart:IsA("BasePart")) then
-		return
-	end
-
-	humanoid.WalkSpeed = 0
-	humanoid.JumpPower = 0
-	humanoid.JumpHeight = 0
-	rootPart.CFrame = seat.CFrame + Vector3.new(0, 1.5, 0)
-	setCharacterHiddenLocally(character, true)
-end
-
 local function createArrowButton(
 	parent: Instance,
 	direction: NavDirection,
 	symbol: string,
+	symbolRotation: number,
 	anchor: Vector2,
 	basePos: UDim2,
 	hoverPos: UDim2,
@@ -132,13 +119,23 @@ local function createArrowButton(
 	button.BackgroundColor3 = COLOR_ARROW_BG
 	button.BackgroundTransparency = 0.72
 	button.BorderSizePixel = 0
-	button.FontFace = FONT_BOLD
-	button.Text = symbol
-	button.TextColor3 = COLOR_TEXT_MAIN
-	button.TextTransparency = 0.36
-	button.TextSize = 36
+	button.Text = ""
 	button.AutoButtonColor = false
 	button.Parent = parent
+
+	local icon = Instance.new("TextLabel")
+	icon.Name = "Chevron"
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.Size = UDim2.fromOffset(48, 48)
+	icon.BackgroundTransparency = 1
+	icon.FontFace = FONT_BOLD
+	icon.Text = symbol
+	icon.TextColor3 = COLOR_TEXT_MAIN
+	icon.TextTransparency = 0.36
+	icon.TextSize = 38
+	icon.Rotation = symbolRotation
+	icon.Parent = button
 
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 16)
@@ -165,9 +162,15 @@ local function createArrowButton(
 			TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{
 				BackgroundTransparency = 0.35,
+				Position = hoverPos,
+			}
+		):Play()
+		TweenService:Create(
+			icon,
+			TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{
 				TextTransparency = 0,
 				TextColor3 = COLOR_ACCENT,
-				Position = hoverPos,
 			}
 		):Play()
 		TweenService:Create(
@@ -186,9 +189,15 @@ local function createArrowButton(
 			TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{
 				BackgroundTransparency = 0.72,
+				Position = basePos,
+			}
+		):Play()
+		TweenService:Create(
+			icon,
+			TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{
 				TextTransparency = 0.36,
 				TextColor3 = COLOR_TEXT_MAIN,
-				Position = basePos,
 			}
 		):Play()
 		TweenService:Create(
@@ -208,13 +217,13 @@ local function buildCameraPoses(origin: Vector3): { [CameraView]: ViewPose }
 	return {
 		Center = {
 			-- มุมมองเริ่มต้น: นั่งหน้าโต๊ะทำงาน เห็นสมุดบันทึก โคมไฟ และหน้าต่างเมืองเต็มตา
-			cframe = CFrame.lookAt(origin + Vector3.new(0, 5.45, 4.75), origin + Vector3.new(0, 4.55, -10)),
+			cframe = CFrame.lookAt(origin + Vector3.new(0, 5.4, 4.35), origin + Vector3.new(0, 4.55, -10)),
 			fov = 62,
 		},
 		Desk = {
-			-- ก้มมองของบนโต๊ะทำงานชัดๆ ก่อนเลือกกดเปิดสมุดบันทึกหรือโต้ตอบของบนโต๊ะ
-			cframe = CFrame.lookAt(origin + Vector3.new(0, 6.25, 2.25), origin + Vector3.new(0, 3.35, -0.3)),
-			fov = 52,
+			-- ก้มมองของบนโต๊ะทำงานครบทั้งโต๊ะ (แก้วกาแฟ สมุดบันทึก ปากกา โคมไฟ) ก่อนเลือกกดเปิด
+			cframe = CFrame.lookAt(origin + Vector3.new(0, 6.75, 2.75), origin + Vector3.new(0, 3.35, -0.35)),
+			fov = 60,
 		},
 		Left = {
 			-- หันซ้ายมองแผนผังภารกิจ (ปักหมุด 4 จังหวัด)
@@ -314,6 +323,7 @@ function LobbyController.Start()
 			navGui,
 			"Left",
 			"‹",
+			0,
 			Vector2.new(0, 0.5),
 			UDim2.new(0, 18, 0.5, 0),
 			UDim2.new(0, 12, 0.5, 0),
@@ -323,6 +333,7 @@ function LobbyController.Start()
 			navGui,
 			"Right",
 			"›",
+			0,
 			Vector2.new(1, 0.5),
 			UDim2.new(1, -18, 0.5, 0),
 			UDim2.new(1, -12, 0.5, 0),
@@ -331,7 +342,8 @@ function LobbyController.Start()
 		Down = createArrowButton(
 			navGui,
 			"Down",
-			"⌄",
+			"›",
+			90,
 			Vector2.new(0.5, 1),
 			UDim2.new(0.5, 0, 1, -18),
 			UDim2.new(0.5, 0, 1, -12),
@@ -340,7 +352,8 @@ function LobbyController.Start()
 		Up = createArrowButton(
 			navGui,
 			"Up",
-			"⌃",
+			"‹",
+			90,
 			Vector2.new(0.5, 0),
 			UDim2.new(0.5, 0, 0, 18),
 			UDim2.new(0.5, 0, 0, 12),
@@ -566,6 +579,11 @@ function LobbyController.Start()
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = camFovValue.Value
 
+		-- ซ่อนตัวละครและเครื่องประดับที่โหลดตามมาไม่ให้บังกล้องมุมมองบุคคลที่ 1
+		if localPlayer.Character then
+			setCharacterHiddenLocally(localPlayer.Character, true)
+		end
+
 		-- Parallax นุ่มนวลตามตำแหน่งเมาส์เฉพาะตอนอยู่ Stage Lobby และไม่ได้กำลังเลื่อนกล้อง
 		local targetX = 0
 		local targetY = 0
@@ -721,7 +739,20 @@ function LobbyController.Start()
 	local function onCharacterAdded(character: Model)
 		if isLobbyStage(localPlayer:GetAttribute("Stage")) and lobbySeat and lobbySeat:IsA("Seat") then
 			task.spawn(function()
-				seatCharacterInLobby(character, lobbySeat)
+				local humanoid = character:WaitForChild("Humanoid", 5)
+				local rootPart = character:WaitForChild("HumanoidRootPart", 5)
+				if humanoid and humanoid:IsA("Humanoid") and rootPart and rootPart:IsA("BasePart") then
+					humanoid.WalkSpeed = 0
+					humanoid.JumpPower = 0
+					humanoid.JumpHeight = 0
+					rootPart.CFrame = lobbySeat.CFrame + Vector3.new(0, 1.5, 0)
+					setCharacterHiddenLocally(character, true)
+				end
+			end)
+			character.DescendantAdded:Connect(function(desc: Instance)
+				if isLobbyStage(localPlayer:GetAttribute("Stage")) and (desc:IsA("BasePart") or desc:IsA("Decal")) then
+					(desc :: any).LocalTransparencyModifier = 1
+				end
 			end)
 		end
 	end

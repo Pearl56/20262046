@@ -1,40 +1,71 @@
-# สเปกงาน เฟส 0 และ 1 (สำหรับ Antigravity)
+# สเปกงาน เฟส 0 และ 1 ฉบับ 2 (สำหรับ Antigravity)
 
 เกม Roblox ชีวิตคนไทย 2026 ถึง 2046
 Claude เขียนสเปกและตรวจงาน · Antigravity เขียนโค้ด · เจ้าของโปรเจกต์ทดสอบในเกมและตัดสินสุดท้าย
 
 > วิธีใช้ไฟล์นี้: วางไว้ในโฟลเดอร์โปรเจกต์ (เช่น `docs/SPEC_PHASE_0_1.md`) แล้วสั่ง Antigravity ให้อ่านไฟล์ และทำ **ทีละข้อเท่านั้น** เช่น "อ่าน docs/SPEC_PHASE_0_1.md แล้วทำข้อ 0.1 อย่างเดียว ห้ามเริ่มข้ออื่น"
 
-ถ้าโปรเจกต์มี `GameData.lua` และ `RoleService.server.lua` รุ่นร่างแรกอยู่ ให้ **เขียนใหม่ตามเอกสารนี้ทั้งหมด** (ร่างแรกใช้ค่าโลกร่วมและ `_G` ซึ่งเลิกใช้แล้ว)
+ถ้าโปรเจกต์มีไฟล์ร่างเก่า (`GameData.lua`, `RoleService.server.lua`) ให้ **เขียนใหม่ตามเอกสารนี้ทั้งหมด** (ร่างเก่าใช้ค่าโลกร่วมและ `_G` ซึ่งเลิกใช้แล้ว)
+
+## สิ่งที่เปลี่ยนจากฉบับแรก
+
+- เกมแยกเป็น **สอง Place ใน Experience เดียว**: `Lobby` (รวมผู้เล่น สมุดบันทึก สุ่มบทบาท เลือกการ์ด) และ `Game` (โลกส่วนตัวของผู้เล่นแต่ละคน เล่นจริง HUD)
+- ย้ายผู้เล่นจาก Lobby ไป Game ด้วย `TeleportService` เข้า **เซิร์ฟเวอร์ส่วนตัว** (`ReserveServer`) ทำให้ทุกคนได้โลกของตัวเอง ไม่ปนกัน
+- เพิ่ม Stage `Lobby` และ `Teleporting` เพิ่มข้อ 1.7 (ย้ายข้ามแมพ)
+- โค้ดที่ใช้ร่วมสองแมพ (GameData, Constants, ตัวตรวจข้อมูล) ต้องอยู่ในแพ็กเกจเดียวกัน ไม่คัดลอกแยก
+- เพิ่มข้อกำหนดที่ฉบับแรกขาด: ไคลเอนต์ส่งสัญญาณพร้อมก่อนรับข้อมูล, ตัวคำนวณ tier ใช้ร่วมสองฝั่ง, ฟังก์ชันสุ่มเป็นฟังก์ชันล้วนเพื่อทดสอบได้, ตำแหน่งเกิดและตำแหน่งเกิดใหม่
+- เลขข้อ 0.2 ข้ามไปโดยตั้งใจ (ไม่มีข้อนี้)
 
 ## กติกาทั่วไป (ใช้กับทุกข้อ)
 
-- ส่งทำทีละข้อตามลำดับ 0.1, 0.3, 0.4, 1.1 ถึง 1.6 ข้อที่ยังไม่ผ่านการตรวจ ห้ามเริ่มข้อถัดไป
+- ส่งทำทีละข้อตามลำดับท้ายเอกสาร ข้อที่ยังไม่ผ่านการตรวจ ห้ามเริ่มข้อถัดไป
+- ทุกข้อต้องระบุในรายงานว่าทำใน Place ไหน (Lobby, Game หรือ Shared)
 - เกมเล่นคนเดียว: ข้อมูลทุกอย่างเป็นของผู้เล่นแต่ละคน ไม่มีค่าโลกร่วมกันทั้งเซิร์ฟเวอร์
 - ทุกไฟล์ขึ้นต้น `--!strict` ใช้ `task.wait` และ `task.spawn` ห้ามใช้ `wait`, `spawn`, `_G`
-- เซิร์ฟเวอร์เป็นผู้ตัดสิน ไคลเอนต์ส่งได้แค่ "คำขอ" ทุก RemoteEvent ต้องตรวจชนิดข้อมูลและสถานะ (Stage) ของผู้เล่นก่อนทำเสมอ
+- เซิร์ฟเวอร์เป็นผู้ตัดสิน ไคลเอนต์ส่งได้แค่ "คำขอ" ทุก RemoteEvent ต้องตรวจชนิดข้อมูลและสถานะ (Stage) ของผู้เล่นก่อนทำเสมอ และต้องกันการกดรัวด้วย debounce ต่อผู้เล่น
+- เซิร์ฟเวอร์เก็บ Stage จริงในตารางของตัวเอง (Attribute `Stage` เป็นแค่สำเนาให้ไคลเอนต์อ่าน) ห้ามอ่าน Stage กลับจาก Attribute
 - ข้อความภาษาไทยที่ผู้เล่นเห็นอยู่ใน GameData ไม่ฝังในลอจิก
-- ห้ามทำเกินขอบเขตของข้อ: ไม่มีเควส บทสนทนา เสียง และ DataStore ในเฟสนี้
-- ก่อนส่งงาน ชุดทดสอบ (ข้อ 0.4) ต้องผ่านทั้งหมด และแนบรายงานส่งงานตามแบบท้ายเอกสาร
+- ห้ามทำเกินขอบเขตของข้อ: ไม่มีเควส บทสนทนา เสียง และ DataStore ในเฟสนี้ (ออกจากเกมแล้วกลับมาเริ่มที่ Lobby ใหม่ทุกครั้ง)
+- **ข้อจำกัดของ Studio:** `TeleportService` ย้ายผู้เล่นข้ามแมพไม่ได้ใน Studio ส่วนที่เป็นลอจิกต้องแยกเป็นฟังก์ชันล้วนเพื่อเทสต์ใน Studio ได้ ส่วนการย้ายจริงเจ้าของโปรเจกต์ทดสอบหลัง Publish
+- ก่อนส่งงาน ชุดทดสอบ (ข้อ 0.4) ต้องผ่านทั้งหมดใน Place ที่เกี่ยวข้อง และแนบรายงานส่งงานตามแบบท้ายเอกสาร
 
 ---
 
 ## เฟส 0: เตรียมฐาน
 
-### 0.1 โครงโฟลเดอร์และกฎตั้งชื่อ
+### 0.1 โครงโปรเจกต์และกฎตั้งชื่อ
+
+โครงโฟลเดอร์ในดิสก์ (ถ้าใช้ Rojo) แยกเป็น 3 ส่วน: `shared/`, `lobby/`, `game/` โดย `lobby/` และ `game/` มีไฟล์โปรเจกต์ Rojo ของตัวเองอย่างละไฟล์ ถ้าไม่ใช้ Rojo ให้แยกเป็นสองไฟล์ Place ใน Studio และใช้ **Package** (Package Link) สำหรับส่วน Shared เพื่อให้ทั้งสอง Place ได้โค้ดชุดเดียวกัน (วิธีที่เลือกต้องรายงานในข้อ 0.3)
+
+**ทั้งสอง Place (ส่วน Shared ผ่าน Package):**
 
 ```
 ReplicatedStorage
   Shared
     GameData      (ModuleScript) ข้อมูลล้วน ไม่มีลอจิก ยกเว้น validate()
-    Constants     (ModuleScript)
-  Remotes         (Folder) RemoteEvent ทั้งหมด
+    Constants     (ModuleScript) รวมฟังก์ชันล้วน GetTierFromValue(value)
+    TeleportPayload (ModuleScript) BuildTeleportData(), ValidateTeleportData() (ฟังก์ชันล้วน)
+  Remotes         (Folder) RemoteEvent ของ Place นั้น
 ServerScriptService
   Main            (Script) เรียก Start() ของทุก Service ตามลำดับ
-  Services        (Folder) PlayerStateService, RoleService, CardService
+  Services        (Folder)
   Tests           (Folder) TestRunner และไฟล์ทดสอบ
 StarterPlayer > StarterPlayerScripts
   Client          (Folder) ClientMain และ Controllers/
+```
+
+**Place Lobby:**
+
+```
+ServerScriptService/Services: LobbyService, RoleService, CardService, TeleportService_Start (StartWorld)
+Workspace
+  Lobby           (Folder) ห้องล็อบบี้ มี Notebook (ProximityPrompt) และจุดเกิด Spawn_Lobby
+```
+
+**Place Game:**
+
+```
+ServerScriptService/Services: PlayerStateService, GameEntryService
 Workspace
   Zones > Bangkok (Folder) Spawn_Bangkok ฯลฯ
 ```
@@ -46,8 +77,10 @@ Workspace
 | cardId | JOB_NAME ตัวพิมพ์ใหญ่ | RIDER_TON |
 | ธงเรื่อง (flag) | UPPER_SNAKE | STORY_VERIFIED |
 | Attribute บน Player | PascalCase | Province, Job, CardId, Money, Health, FutureIndex, Stage |
-| RemoteEvent | PascalCase | RoleOffer, RoleReroll, RoleConfirm, CardOffer, CardPick |
-| วัตถุในแมพ | ตามชนิด | Spawn_Bangkok, NPC_Mint, Marker_Q1_Start |
+| RemoteEvent | PascalCase | ClientReady, StartRequest, RoleOffer, RoleReroll, RoleConfirm, CardOffer, CardPick, TeleportFailed |
+| วัตถุในแมพ | ตามชนิด | Spawn_Bangkok, Spawn_Lobby, NPC_Mint, Marker_Q1_Start |
+
+หมายเหตุ: Attribute `Health` ของผู้เล่นเป็นค่าของเกม **ไม่เกี่ยวกับ** `Humanoid.Health` ห้ามผูกกัน และใน Place Game ให้ปิด Health bar เริ่มต้นของ Roblox (`StarterGui:SetCoreGuiEnabled`)
 
 **Constants** (ต้องมีทั้งหมดนี้):
 
@@ -58,19 +91,27 @@ TIER_MID = 40
 MAX_REROLLS = 1
 ENABLED_PROVINCES = { "Bangkok" }
 ENABLED_JOBS = { "Rider", "Journalist", "Conservationist" }
+LOBBY_PLACE_ID = 0      -- เจ้าของโปรเจกต์ใส่หลัง Publish
+GAME_PLACE_ID = 0       -- เจ้าของโปรเจกต์ใส่หลัง Publish
+TELEPORT_DATA_VERSION = 1
+TELEPORT_RETRIES = 1
 ```
 
-**ตรวจรับ:** โครงสร้างตรงตามแผนผัง, Constants ครบ, มีคอมเมนต์สั้นๆ ใน Main อธิบายลำดับการ Start
+ฟังก์ชันล้วน `GetTierFromValue(value: number): "Good" | "Mid" | "Bad"` อยู่ใน Constants (หรือโมดูลเล็กใน Shared) ใช้ร่วมกันทั้งเซิร์ฟเวอร์และไคลเอนต์ (ไคลเอนต์เรียก GetTier ของ Service ไม่ได้)
+
+**ตรวจรับ:** โครงสร้างตรงตามแผนผังของทั้งสอง Place, Constants ครบ, Shared มาจาก Package เดียว (หรือแหล่งเดียว) ไม่ใช่สำเนาแยก, มีคอมเมนต์สั้นๆ ใน Main อธิบายลำดับการ Start
 
 ### 0.3 ทดสอบการเชื่อมต่อกับ Studio
 
-สร้าง Script ชื่อ `Ping` ใน ServerScriptService ที่ `print("PING_OK")` แล้วรันโหมด Play อ่านข้อความจาก Output กลับมาให้ได้ จากนั้นแก้ข้อความเป็น `PING_OK_2` แล้วรันซ้ำเพื่อยืนยันว่าแก้ได้จริง
+สร้าง Script ชื่อ `Ping` ใน ServerScriptService ที่ `print("PING_OK")` แล้วรันโหมด Play อ่านข้อความจาก Output กลับมาให้ได้ จากนั้นแก้ข้อความเป็น `PING_OK_2` แล้วรันซ้ำเพื่อยืนยันว่าแก้ได้จริง ทำให้ครบทั้ง Place Lobby และ Place Game แล้วลบ Ping ทิ้งเมื่อเสร็จ
 
-**ตรวจรับ:** รายงานว่าใช้ทางไหน (Studio MCP, Rojo หรือคัดลอกวาง) พร้อมข้อจำกัดที่พบ ถ้าอ่าน Output ไม่ได้ ให้บอกชัดๆ เพื่อเปลี่ยนวิธีรายงานผลทดสอบ
+**ตรวจรับ:** รายงานว่าใช้ทางไหน (Studio MCP, Rojo หรือคัดลอกวาง) พร้อมข้อจำกัดที่พบ รวมถึงวิธีจัดการสองไฟล์ Place และการแชร์ Shared ถ้าอ่าน Output ไม่ได้ ให้บอกชัดๆ เพื่อเปลี่ยนวิธีรายงานผลทดสอบ
 
 ### 0.4 ชุดทดสอบอัตโนมัติ
 
-สร้าง `TestRunner` ที่มีฟังก์ชัน `test(name, fn)` พิมพ์ `PASS: name` หรือ `FAIL: name (เหตุผล)` และสรุปจำนวนท้ายรอบ รันอัตโนมัติเมื่อเป็น Studio เท่านั้น (`RunService:IsStudio()`) ข้อ 1.1 ถึง 1.6 ต้องเพิ่มเทสต์ของตัวเองเข้าไป
+สร้าง `TestRunner` (ทั้งสอง Place) ที่มีฟังก์ชัน `test(name, fn)` พิมพ์ `PASS: name` หรือ `FAIL: name (เหตุผล)` และสรุปจำนวนท้ายรอบ รันอัตโนมัติเมื่อเป็น Studio เท่านั้น (`RunService:IsStudio()`) ข้อ 1.1 ถึง 1.7 ต้องเพิ่มเทสต์ของตัวเองเข้าไป
+
+ลอจิกที่ต้องเทสต์ให้เขียนเป็นฟังก์ชันล้วนที่ไม่ต้องใช้ `Player` จริง (สร้าง Player ปลอมด้วย `Instance.new` ไม่ได้) เช่น `RollPair`, `BuildTeleportData`, `ValidateTeleportData`, `GetTierFromValue` ส่วนที่ต้องมี Player ให้ใช้ตารางจำลองที่มีเฉพาะฟิลด์ที่ Service ใช้ (เช่น `UserId`)
 
 **ตรวจรับ:** กด Play แล้วเห็นสรุป เช่น `TESTS: 12 passed, 0 failed`
 
@@ -78,7 +119,7 @@ ENABLED_JOBS = { "Rider", "Journalist", "Conservationist" }
 
 ## เฟส 1: ระบบแกน
 
-### 1.1 GameData
+### 1.1 GameData (Shared)
 
 โครงสร้าง:
 
@@ -125,13 +166,13 @@ GameData.validate()            -- error() ถ้าข้อมูลขัด�
 | CONSERVATIONIST_THARA | ธารา | อ่อนโยน รักสัตว์ | female_30s_soft | ka |
 | CONSERVATIONIST_PLUEM | ปลื้ม | ร่าเริง มองโลกดี | neutral_cheerful | neutral |
 
-**ตรวจรับ:** `validate()` ผ่าน, เทสต์ตรวจว่าทุกการ์ดอ้างอิง jobId ที่มีจริง, ทุกอาชีพใน ENABLED_JOBS มีการ์ดครบ 3 ใบ, ทุกจังหวัดใน ENABLED_PROVINCES มีอยู่ใน Provinces
+**ตรวจรับ:** `validate()` ผ่าน, เทสต์ตรวจว่าทุกการ์ดอ้างอิง jobId ที่มีจริง, ทุกอาชีพใน ENABLED_JOBS มีการ์ดครบ 3 ใบ, ทุกจังหวัดใน ENABLED_PROVINCES มีอยู่ใน Provinces (อาชีพที่ยังไม่เปิดใช้ไม่ต้องมีการ์ด)
 
-### 1.2 PlayerStateService
+### 1.2 PlayerStateService (Place Game)
 
 เก็บสถานะต่อผู้เล่นฝั่งเซิร์ฟเวอร์: Money (ไม่ต่ำกว่า 0), Health (0 ถึง 100), FutureIndex (0 ถึง 100 เริ่มที่ FUTURE_START), ธงเรื่อง (ชุดข้อความ)
 
-ฟังก์ชันที่ต้องมี: `Init(player, jobId)`, `AddMoney(player, delta)`, `AddHealth(player, delta)`, `AddFutureIndex(player, delta)`, `SetFlag(player, flag)`, `HasFlag(player, flag): boolean`, `GetTier(player): "Good" | "Mid" | "Bad"`, `Reset(player)`
+ฟังก์ชันที่ต้องมี: `Init(player, jobId)`, `AddMoney(player, delta)`, `AddHealth(player, delta)`, `AddFutureIndex(player, delta)`, `SetFlag(player, flag)`, `HasFlag(player, flag): boolean`, `GetTier(player): "Good" | "Mid" | "Bad"` (ใช้ `GetTierFromValue` จาก Shared), `Reset(player)`
 
 ข้อกำหนด:
 
@@ -141,40 +182,65 @@ GameData.validate()            -- error() ถ้าข้อมูลขัด�
 - Health ถึง 0 ไม่ทำให้ตัวละครตาย (แค่ clamp ที่ 0 และมี BindableEvent `HealthDepleted` ว่างไว้)
 - ล้างข้อมูลเมื่อผู้เล่นออก
 
-**ตรวจรับ:** เทสต์ clamp ทุกค่า, เทสต์ GetTier ที่ 64, 65, 39, 40, เทสต์ธงตั้งแล้วอ่านได้, เทสต์ว่าไม่มี task ที่เปลี่ยนค่าเองโดยไม่มีคำสั่ง
+**ตรวจรับ:** เทสต์ clamp ทุกค่า, เทสต์ `GetTierFromValue` ที่ 64 (Mid), 65 (Good), 39 (Bad), 40 (Mid), เทสต์ธงตั้งแล้วอ่านได้, ตรวจด้วยตาว่าไฟล์นี้ไม่มี `task.spawn`, `while`, `Heartbeat` ที่เปลี่ยนค่าเอง
 
-### 1.3 RoleService (สุ่มจังหวัดและอาชีพ)
+### 1.3 RoleService (Place Lobby: สุ่มจังหวัดและอาชีพ)
 
-Stage ของผู้เล่น (เก็บเป็น Attribute `Stage`): `Rolling` → `PickingCard` → `Playing` ทุก Remote ต้องตรวจ Stage ถูกต้อง
+Stage ของผู้เล่นใน Lobby (เก็บเป็น Attribute `Stage`): `Lobby` → `Rolling` → `PickingCard` → `Teleporting` ทุก Remote ต้องตรวจ Stage ถูกต้อง
 
 ลำดับ:
 
-1. ผู้เล่นเข้า → เซิร์ฟเวอร์สุ่มคู่ (จังหวัดจาก ENABLED_PROVINCES แบบเท่ากัน, อาชีพจาก ENABLED_JOBS ตาม weight)
-2. ส่ง `RoleOffer` { province, job, rerollsLeft }
-3. ผู้เล่นกด `RoleReroll` ได้ไม่เกิน MAX_REROLLS ครั้ง ผลใหม่ต้อง **ไม่ซ้ำ** คู่เดิม
-4. กด `RoleConfirm` แล้วเซิร์ฟเวอร์ล็อกบทบาท ตั้ง Attribute Province และ Job เรียก `PlayerStateService.Init` และเปลี่ยน Stage เป็น `PickingCard`
+1. ผู้เล่นเข้า Lobby → Stage = `Lobby` ไคลเอนต์โหลดเสร็จแล้วส่ง `ClientReady` (เซิร์ฟเวอร์ไม่ส่งข้อมูลอะไรให้ก่อนได้รับสัญญาณนี้)
+2. ผู้เล่นกดสมุดบันทึก (ProximityPrompt) → ส่ง `StartRequest` เซิร์ฟเวอร์ตรวจว่า Stage = `Lobby` และได้รับ `ClientReady` แล้ว จึงเปลี่ยนเป็น `Rolling` และสุ่มคู่ (จังหวัดจาก ENABLED_PROVINCES แบบเท่ากัน, อาชีพจาก ENABLED_JOBS ตาม weight)
+3. ส่ง `RoleOffer` { province, job, rerollsLeft }
+4. ผู้เล่นกด `RoleReroll` ได้ไม่เกิน MAX_REROLLS ครั้ง ผลใหม่ต้อง **ไม่ซ้ำคู่ที่เคยออกมาแล้วทั้งหมด** (เก็บประวัติคู่ ไม่ใช่แค่คู่ล่าสุด)
+5. กด `RoleConfirm` แล้วเซิร์ฟเวอร์ล็อกบทบาท (เก็บในตารางฝั่งเซิร์ฟเวอร์) เปลี่ยน Stage เป็น `PickingCard`
 
-**ตรวจรับ:** เทสต์สุ่ม 300 ครั้งต้องไม่ออกนอก ENABLED_*, เทสต์ reroll ครั้งที่ 2 ถูกปฏิเสธ, เทสต์ reroll แล้วไม่ได้คู่เดิม, เทสต์ Remote ที่ส่งผิด Stage ถูกเมิน (ไม่ error)
+(ใน Lobby ยังไม่ต้อง Init PlayerStateService เพราะสถานะตัวเลขเริ่มที่ Place Game)
 
-### 1.4 UI วงล้อสุ่มและการ์ด "คุณคือ..."
+ฟังก์ชันสุ่มเป็นฟังก์ชันล้วน: `RollPair(random, excludedPairs): (provinceId, jobId)` ไม่แตะ Player
 
-ฝั่งไคลเอนต์ แสดงเมื่อรับ `RoleOffer`: แอนิเมชันวงล้อ 2 ถึง 3 วินาที (จังหวัดก่อน แล้วอาชีพ) ชะลอลงจนหยุด จากนั้นแสดงการ์ดผล: ชื่อจังหวัด ชื่ออาชีพ คำอธิบาย (`descTh`) ปัญหาหลักของจังหวัด ปุ่ม "เริ่ม" (ส่ง RoleConfirm) และปุ่ม "สุ่มใหม่ (เหลือ N)" ซึ่งซ่อนเมื่อหมดสิทธิ์
+**ตรวจรับ:** เทสต์ `RollPair` 300 ครั้งต้องไม่ออกนอก ENABLED_*, เทสต์ reroll ครั้งที่ 2 ถูกปฏิเสธ, เทสต์ reroll แล้วไม่ได้คู่ที่เคยออก, เทสต์ Remote ที่ส่งผิด Stage ถูกเมิน (ไม่ error), เทสต์ `StartRequest` ก่อน `ClientReady` ถูกเมิน
 
-ข้อกำหนด: ปุ่มกดได้บนมือถือ (สูงอย่างน้อย 44 พิกเซล) ห้ามกดซ้ำระหว่างวงล้อหมุน ข้อความต้องแสดงภาษาไทยได้ถูกต้อง ถ้าฟอนต์ที่เลือกแสดงไทยผิด ให้รายงานชื่อฟอนต์ที่ลองและผล
+### 1.4 UI วงล้อสุ่มและการ์ด "คุณคือ..." (Place Lobby)
 
-**ตรวจรับ:** ผู้ทดสอบเล่นใน Studio แล้วเห็นวงล้อ ผลสุ่ม กดสุ่มใหม่ได้ 1 ครั้ง และกดเริ่มได้
+ฝั่งไคลเอนต์ แสดงเมื่อรับ `RoleOffer`: แอนิเมชันวงล้อ 2 ถึง 3 วินาที (จังหวัดก่อน แล้วอาชีพ) ชะลอลงจนหยุด จากนั้นแสดงการ์ดผล: ชื่อจังหวัด ชื่ออาชีพ คำอธิบาย (`descTh`) ปัญหาหลักของจังหวัด ปุ่ม "ตกลง" (ส่ง RoleConfirm) และปุ่ม "สุ่มใหม่ (เหลือ N)" ซึ่งซ่อนเมื่อหมดสิทธิ์
 
-### 1.5 HUD พื้นฐาน
+ข้อกำหนด: ปุ่มกดได้บนมือถือ (สูงอย่างน้อย 44 พิกเซล) ห้ามกดซ้ำระหว่างวงล้อหมุน ข้อความต้องแสดงภาษาไทยได้ถูกต้อง ถ้าฟอนต์ที่เลือกแสดงไทยผิด ให้รายงานชื่อฟอนต์ที่ลองและผล ในล็อบบี้ตั้งมุมมองบุคคลที่ 1 (`CameraMode = LockFirstPerson`) ซ่อน UI ที่ไม่เกี่ยวข้องระหว่างวงล้อ
 
-แสดงตลอดการเล่นเมื่อ Stage เป็น Playing: Money (ตัวเลข), Health (แถบ 0 ถึง 100), FutureIndex (แถบพร้อมป้ายระดับ ดี/กลาง/แย่ ตาม GetTier) อ่านจาก Attribute ของ Player เมื่อค่าเปลี่ยน ให้แถบเลื่อนอย่างนุ่มนวลและมีตัวเลขส่วนต่างลอยขึ้นสั้นๆ (เช่น +300, -15)
+**ตรวจรับ:** ผู้ทดสอบเล่นใน Studio แล้วเดินไปกดสมุด เห็นวงล้อ ผลสุ่ม กดสุ่มใหม่ได้ 1 ครั้ง และกดตกลงได้
+
+### 1.5 HUD พื้นฐาน (Place Game)
+
+แสดงตลอดการเล่นเมื่อ Stage เป็น Playing: Money (ตัวเลข), Health (แถบ 0 ถึง 100), FutureIndex (แถบพร้อมป้ายระดับ ดี/กลาง/แย่ จาก `GetTierFromValue`) อ่านจาก Attribute ของ Player เมื่อค่าเปลี่ยน ให้แถบเลื่อนอย่างนุ่มนวลและมีตัวเลขส่วนต่างลอยขึ้นสั้นๆ (เช่น +300, -15)
 
 **ตรวจรับ:** ใช้คำสั่งดีบั๊กใน Studio เปลี่ยนค่าแล้ว HUD อัปเดตทันทีและไม่ซ้อนทับกัน คำสั่งดีบั๊กต้องทำงานเฉพาะใน Studio
 
-### 1.6 CardService และหน้าเลือกการ์ด
+### 1.6 CardService และหน้าเลือกการ์ด (Place Lobby)
 
-เมื่อ Stage เป็น `PickingCard` เซิร์ฟเวอร์ส่ง `CardOffer` เป็นรายการ cardId ของอาชีพนั้น (สลับลำดับสุ่ม) ไคลเอนต์แสดงการ์ด 3 ใบ: ชื่อ นิสัย (`traitTh`) และป้ายน้ำเสียง (แสดงเป็นข้อความอ่านง่าย เช่น "เสียงชายวัยยี่สิบ ขี้เล่น") ผู้เล่นกดเลือกแล้วส่ง `CardPick` เซิร์ฟเวอร์ตรวจว่า cardId อยู่ในรายการที่เสนอ ตั้ง Attribute `CardId` เปลี่ยน Stage เป็น `Playing` แล้ววาร์ปไปที่ `Spawn_<provinceId>` (ถ้าไม่พบให้ `warn` และคงตำแหน่งเดิม ไม่ error)
+เมื่อ Stage เป็น `PickingCard` เซิร์ฟเวอร์ส่ง `CardOffer` เป็นรายการ cardId ของอาชีพนั้น (สลับลำดับสุ่ม และเก็บรายการที่เสนอไว้ฝั่งเซิร์ฟเวอร์) ไคลเอนต์แสดงการ์ด 3 ใบ: ชื่อ นิสัย (`traitTh`) และป้ายน้ำเสียง (แสดงเป็นข้อความอ่านง่าย เช่น "เสียงชายวัยยี่สิบ ขี้เล่น") ผู้เล่นกดเลือกแล้วส่ง `CardPick` เซิร์ฟเวอร์ตรวจว่า cardId อยู่ในรายการที่เสนอ เก็บการ์ดที่เลือก เปลี่ยน Stage เป็น `Teleporting` แล้วเรียก `StartWorld(player)` (ข้อ 1.7)
 
-**ตรวจรับ:** เทสต์ส่ง cardId ของอาชีพอื่นถูกปฏิเสธ, เทสต์เลือกซ้ำหลังเลือกแล้วถูกเมิน, เล่นจริงแล้วไหลต่อเนื่องตั้งแต่เข้าเกมจนเห็น HUD
+**ตรวจรับ:** เทสต์ส่ง cardId ของอาชีพอื่นถูกปฏิเสธ, เทสต์เลือกซ้ำหลังเลือกแล้วถูกเมิน
+
+### 1.7 ย้ายข้ามแมพ: StartWorld และ GameEntryService (Lobby + Game)
+
+**ฝั่ง Lobby: `StartWorld(player)`** (ฟังก์ชันเดียวที่ทำการย้ายทั้งหมด)
+
+1. ตรวจ Stage = `Teleporting` และมีบทบาทกับการ์ดที่ล็อกไว้แล้ว
+2. สร้าง payload ด้วย `BuildTeleportData(provinceId, jobId, cardId)` ได้ `{ v = TELEPORT_DATA_VERSION, province, job, cardId }`
+3. ถ้าเป็น Studio (`IsStudio()`) ไม่ย้ายจริง ให้ `print` payload และผลการตรวจ `ValidateTeleportData` แล้วจบ
+4. ถ้าไม่ใช่ Studio: `TeleportService:ReserveServer(GAME_PLACE_ID)` แล้ว `TeleportAsync` พร้อม `TeleportOptions` (ใส่ `ReservedServerAccessCode` และ `SetTeleportData(payload)`) ทุกการเรียกห่อด้วย `pcall`
+5. ถ้าล้มเหลว ลองซ้ำตาม TELEPORT_RETRIES จากนั้นถ้ายังล้มเหลว ให้ `warn` ส่ง `TeleportFailed` (ข้อความไทยจาก GameData) ล้างสถานะบทบาทและกลับ Stage `Lobby` ให้ผู้เล่นเริ่มใหม่ได้ ไม่ error ไม่ทำให้ผู้เล่นค้าง
+6. ระหว่างย้าย (Stage `Teleporting`) ไคลเอนต์แสดงหน้าจอ "กำลังสร้างโลกของคุณ..." (ข้อความอยู่ใน GameData)
+
+**ฝั่ง Game: `GameEntryService`**
+
+1. เมื่อผู้เล่นเข้า อ่าน `player:GetJoinData().TeleportData`
+2. ตรวจด้วย `ValidateTeleportData(data)`: ต้องเป็นตาราง, `v` ตรงเวอร์ชัน, province อยู่ใน ENABLED_PROVINCES และมีใน GameData, job อยู่ใน ENABLED_JOBS, cardId มีจริงและ `jobId` ของการ์ดตรงกับ job, ทุกฟิลด์เป็นสตริง
+3. ถ้าผ่าน: ตั้ง Attribute `Province`, `Job`, `CardId` เรียก `PlayerStateService.Init(player, job)` ตั้ง Stage = `Playing` แล้ววาร์ปไป `Workspace.Zones[provinceId][spawn]` (รอ character โหลดก่อน ถ้าไม่พบให้ `warn` และคงตำแหน่งเดิม ไม่ error) และตั้ง `RespawnLocation` ให้เกิดใหม่ที่จุดนี้เสมอ
+4. ถ้าไม่ผ่านหรือไม่มี TeleportData (เช่นเข้า Place Game ตรงๆ): `warn` แล้วส่งผู้เล่นกลับ Lobby ด้วย `TeleportAsync(LOBBY_PLACE_ID)` ใน Studio ให้ใช้ข้อมูลดีบั๊กที่กำหนดไว้ในไฟล์ Debug (ทำงานเฉพาะ Studio) เพื่อให้ทดสอบ Place Game ได้โดยไม่ต้องย้ายจริง
+
+**ตรวจรับ:** เทสต์ `BuildTeleportData` และ `ValidateTeleportData` ครอบคลุม: ข้อมูลถูกต้อง, เวอร์ชันผิด, province ไม่เปิดใช้, job ไม่เปิดใช้, cardId ของอาชีพอื่น, ฟิลด์ขาด, ชนิดผิด (ตัวเลขแทนสตริง), ไม่ใช่ตาราง และหลัง Publish เจ้าของโปรเจกต์ทดสอบย้ายจริงหนึ่งรอบแล้วเห็น HUD ใน Place Game
 
 ---
 
@@ -182,13 +248,15 @@ Stage ของผู้เล่น (เก็บเป็น Attribute `Stage`
 
 1. 0.1 → 0.3 → 0.4
 2. 1.1 → 1.2 → 1.3
-3. 1.4 และ 1.6 (UI) → 1.5
+3. 1.4 และ 1.6 (UI ใน Lobby)
+4. 1.7 (ย้ายข้ามแมพ และจุดเข้า Game)
+5. 1.5 (HUD)
 
-**เฟส 1 ผ่านเมื่อ:** เข้าเกมใหม่ทุกครั้งต้องผ่านวงล้อ → เลือกการ์ด → เห็น HUD โดยไม่มี error ใน Output และชุดทดสอบผ่านทั้งหมด
+**เฟส 1 ผ่านเมื่อ:** เข้าเกมใหม่ทุกครั้งต้องผ่านล็อบบี้ → กดสมุด → วงล้อ → เลือกการ์ด → ย้ายเข้า Place Game → เห็น HUD โดยไม่มี error ใน Output ของทั้งสอง Place และชุดทดสอบผ่านทั้งหมด
 
 ## รายงานส่งงาน (แนบทุกครั้ง)
 
-- ข้อที่ทำ และรายการไฟล์ที่สร้างหรือแก้ พร้อมตำแหน่งใน Explorer
+- ข้อที่ทำ Place ที่ทำ และรายการไฟล์ที่สร้างหรือแก้ พร้อมตำแหน่งใน Explorer
 - ผลชุดทดสอบ (วางข้อความสรุปจาก Output)
 - วิธีทดสอบด้วยมือที่ใช้ และสิ่งที่ยังทำไม่ได้หรือไม่แน่ใจ
 - สิ่งที่ตัดสินใจเองนอกเหนือจากสเปก (ถ้ามี)

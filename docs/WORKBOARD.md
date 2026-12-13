@@ -48,8 +48,8 @@
 | 1.3 | RoleService | Lobby | เครื่อง 2 | ผ่าน | lobby-1.3 | 1.1 | ผ่านและ merge เข้า main แล้ว |
 | 1.4 | ห้องล็อบบี้ 1st-Person + สมุดบันทึก 3×4 + สุ่มสแตมป์ 1 ใน 3 | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.4 | 1.3 | กล้อง 4 มุม + แอนิเมชันกางสมุดช้าๆ (โปรไฟล์/เหรียญตรา/ตาราง 3×4 ปุ่ม +) + สุ่มสแตมป์ 1 ใน 3 พร้อมปุ่ม X, 32/32 ผ่าน |
 | 1.6 | CardService และหน้าเลือกการ์ด | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.6 | 1.3 | CardService + CardController (สแตมป์ตัวละคร 3 ดวง + ป้ายน้ำเสียงไทย + ปุ่มเริ่มเกม + จอ Teleporting) + 05_CardServiceTest, 38/38 ผ่าน |
-| 1.7 | ย้ายข้ามแมพ (StartWorld + GameEntryService) | Lobby+Game | เครื่อง 1+2 | กำลังทำ | teleport-1.7 | 1.2, 1.6 | กำลังทำ StartWorld (Lobby 136461124024021) + GameEntryService (Game 78305770491279) |
-| 1.5 | HUD พื้นฐาน | Game | | ถูกบล็อก | | 1.2, 1.7 | |
+| 1.7 | ย้ายข้ามแมพ (StartWorld + GameEntryService) | Lobby+Game | เครื่อง 1+2 | รอตรวจ | teleport-1.7 | 1.2, 1.6 | StartWorld (Lobby 136461124024021) + GameEntryService (Game 78305770491279), Lobby 44/44 + Game 28/28 ผ่าน, รอ Publish ทดสอบวาร์ปจริง |
+| 1.5 | HUD พื้นฐาน | Game | | ยังไม่เริ่ม | | 1.2, 1.7 | ปลดล็อกเมื่อ 1.7 ผ่าน |
 
 **จุดนัดรวม:** แยกงานได้เมื่อ 1.1 สถานะเป็น `ผ่าน` และ merge เข้า `main` แล้ว
 
@@ -93,14 +93,16 @@
 
 (สิ่งที่ยังแก้ไม่ได้หรือไม่แน่ใจ เขียนให้พอที่อีกคนอ่านแล้วช่วยต่อได้)
 
-- `game/Server/Main.server.luau` (และ `ServerScriptService.Main` ใน Studio) ยัง `require` `RoleService` และ `CardService` รวมอยู่ในฝั่ง `game/` (พร้อมคอมเมนต์เดิมว่า `RoleService` ต้องใช้ `PlayerStateService`) ควรแยก `Main` ของ Lobby กับ Game เมื่อแยก Place หรือให้เจ้าของ `game/` ปรับ
-- Place ใน Roblox Studio (`2026-2046`, PlaceId `136461124024021`) ยังเป็น Place เดียวรวมโค้ด Lobby และ Game ยังไม่ได้สร้าง/แยก Place ที่ 2 ใน Experience
+- การย้ายผู้เล่นข้าม Place ด้วย `TeleportService` ทดสอบใน Studio ไม่ได้ ต้องให้เจ้าของโปรเจกต์กด Publish ทั้ง 2 Place (`136461124024021` และ `78305770491279`) แล้วเข้าเล่นผ่าน Roblox Client เพื่อทดสอบการวาร์ปจริง
+- โฟลเดอร์ `ReplicatedStorage.Shared` ใน 2 Place ยังซิงก์ด้วยโค้ดชุดเดียวกันจาก `shared/` (ยังไม่ได้แปลงเป็น Roblox Package Link — สามารถทำเพิ่มภายหลังได้)
 
 ---
 
 ## บันทึกความคืบหน้า (ใหม่สุดอยู่บน)
 
 รูปแบบ: `วันที่ เวลา · ชื่อ · ข้อ · ทำอะไรไปแล้ว · ที่ค้าง`
+
+- `2026-12-13 16:30 · Antigravity (เครื่อง 1+2) · 1.7 · ตั้งค่า LOBBY_PLACE_ID=136461124024021 และ GAME_PLACE_ID=78305770491279 ใน Constants, สร้าง TeleportService_Start (StartWorld + ReserveServer + TeleportAsync + retry + rollback กลับ Lobby + TeleportFailed toast) และแยก lobby/Server/Main ฝั่ง Lobby, สร้าง GameEntryService + DebugEntryConfig + game/Server/Main + ClientMain ปิด Health bar + Workspace.Zones.Bangkok.Spawn_Bangkok ฝั่งผังเมืองกรุงเทพฯ, เพิ่มเทสต์ 06_TeleportStartTest และ 06_GameEntryTest (Lobby 44/44 ผ่าน, Game 28/28 ผ่าน ไม่มี error), บันทึก Studio ทั้ง 2 Place และเขียนรายงาน docs/reports/1.7.md บน branch teleport-1.7 · รอตรวจ, Publish ทั้ง 2 Place ทดสอบวาร์ปจริง แล้วต่อข้อ 1.5 (HUD)`
 
 - `2026-12-13 16:15 · Antigravity (เครื่อง 2) · 1.6 · พัฒนา CardService (สลับลำดับการ์ด 3 ใบด้วยฟังก์ชันล้วน, ตรวจ CardPick ฝั่งเซิร์ฟเวอร์ + debounce + กันเลือกซ้ำ, ล็อก CardId, เปลี่ยน Stage เป็น Teleporting และส่งต่อ StartWorld), สร้าง CardController UI สแตมป์ตัวละคร 3 ดวงพร้อมป้ายน้ำเสียงภาษาไทยจาก GameData.VoiceLabels และปุ่มเริ่มเกม + หน้าจอ Teleporting, เพิ่มเทสต์ 05_CardServiceTest (38/38 ผ่าน ไม่มี error), บันทึก Studio และเขียนรายงาน docs/reports/1.6.md บน branch lobby-1.6 · รอตรวจและเริ่มข้อ 1.7 (เชื่อม StartWorld ย้ายไปแผนผังเมืองกรุงเทพฯ + GameEntryService)`
 

@@ -363,6 +363,7 @@ function CardController.Start(callbacks: CardCallbacks?)
 	local remotesFolder = ReplicatedStorage:WaitForChild("Remotes")
 	local cardOfferRemote = remotesFolder:WaitForChild("CardOffer") :: RemoteEvent
 	local cardPickRemote = remotesFolder:WaitForChild("CardPick") :: RemoteEvent
+	local teleportFailedRemote = remotesFolder:WaitForChild("TeleportFailed") :: RemoteEvent
 
 	local uiText = GameData.UiText.Card
 
@@ -536,6 +537,61 @@ function CardController.Start(callbacks: CardCallbacks?)
 	tpSubtitle.TextSize = 15
 	tpSubtitle.TextWrapped = true
 	tpSubtitle.Parent = teleportPanel
+
+	-- แถบแจ้งเตือนด้านบนเมื่อการย้ายแมพล้มเหลว (TeleportFailed)
+	local existingToast = playerGui:FindFirstChild("TeleportToastGui")
+	if existingToast then
+		existingToast:Destroy()
+	end
+
+	local toastGui = Instance.new("ScreenGui")
+	toastGui.Name = "TeleportToastGui"
+	toastGui.IgnoreGuiInset = true
+	toastGui.ResetOnSpawn = false
+	toastGui.DisplayOrder = 30
+	toastGui.Enabled = false
+	toastGui.Parent = playerGui
+
+	local toastFrame = Instance.new("Frame")
+	toastFrame.Name = "ToastFrame"
+	toastFrame.AnchorPoint = Vector2.new(0.5, 0)
+	toastFrame.Position = UDim2.new(0.5, 0, 0, 28)
+	toastFrame.Size = UDim2.new(0.86, 0, 0, 56)
+	toastFrame.BackgroundColor3 = Color3.fromRGB(142, 42, 48)
+	toastFrame.BorderSizePixel = 0
+	toastFrame.Parent = toastGui
+	makeCorner(toastFrame, 12)
+	makeStroke(toastFrame, COLOR_ACCENT, 1.5, 0.25)
+
+	local toastConstraint = Instance.new("UISizeConstraint")
+	toastConstraint.MaxSize = Vector2.new(540, 80)
+	toastConstraint.Parent = toastFrame
+
+	local toastLabel = Instance.new("TextLabel")
+	toastLabel.Name = "Message"
+	toastLabel.BackgroundTransparency = 1
+	toastLabel.Position = UDim2.fromOffset(16, 6)
+	toastLabel.Size = UDim2.new(1, -32, 1, -12)
+	toastLabel.FontFace = FONT_BOLD
+	toastLabel.Text = uiText.TeleportFailedMessage
+	toastLabel.TextColor3 = COLOR_TEXT_MAIN
+	toastLabel.TextSize = 16
+	toastLabel.TextWrapped = true
+	toastLabel.Parent = toastFrame
+
+	local toastToken = 0
+	teleportFailedRemote.OnClientEvent:Connect(function(message: any)
+		toastToken += 1
+		local myToastToken = toastToken
+		toastLabel.Text = if type(message) == "string" and message ~= "" then message else uiText.TeleportFailedMessage
+		toastGui.Enabled = true
+		task.spawn(function()
+			task.wait(4.5)
+			if myToastToken == toastToken then
+				toastGui.Enabled = false
+			end
+		end)
+	end)
 
 	-- สถานะภายในของหน้าเลือกตัวละคร
 	local offerToken = 0

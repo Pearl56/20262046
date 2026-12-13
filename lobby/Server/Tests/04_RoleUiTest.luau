@@ -2,6 +2,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
+local Workspace = game:GetService("Workspace")
 
 local GameData = require(ReplicatedStorage.Shared.GameData)
 
@@ -45,5 +46,33 @@ return function(test: TestFn)
 		local roleController = require(roleControllerScript)
 		assert(roleController.CARD_COUNT == 3, "RoleController.CARD_COUNT must be 3")
 		assert(type(roleController.Start) == "function", "RoleController.Start must be a function")
+
+		local lobbyControllerScript = controllers:FindFirstChild("LobbyController")
+		assert(lobbyControllerScript and lobbyControllerScript:IsA("ModuleScript"), "LobbyController ModuleScript missing")
+		local lobbyController = require(lobbyControllerScript)
+		assert(type(lobbyController.Start) == "function", "LobbyController.Start must be a function")
+	end)
+
+	test("Workspace.Lobby has seated office layout and Notebook ProximityPrompt", function()
+		local lobby = Workspace:FindFirstChild("Lobby")
+		assert(lobby and lobby:IsA("Folder"), "Workspace.Lobby folder missing")
+
+		local spawnLobby = lobby:FindFirstChild("Spawn_Lobby")
+		assert(spawnLobby and spawnLobby:IsA("SpawnLocation"), "Spawn_Lobby missing")
+
+		local lobbySeat = lobby:FindFirstChild("LobbySeat")
+		assert(lobbySeat and lobbySeat:IsA("Seat"), "LobbySeat missing")
+
+		local desk = lobby:FindFirstChild("Desk")
+		assert(desk ~= nil, "Desk missing")
+
+		local notebook = lobby:FindFirstChild("Notebook")
+		assert(notebook and notebook:IsA("BasePart"), "Notebook BasePart missing")
+		local prompt = notebook:FindFirstChildWhichIsA("ProximityPrompt")
+		assert(prompt ~= nil, "Notebook ProximityPrompt missing")
+
+		assert(lobby:FindFirstChild("CityWindow") ~= nil, "CityWindow missing")
+		assert(lobby:FindFirstChild("MissionBoard") ~= nil, "MissionBoard missing")
+		assert(lobby:FindFirstChild("CollectionShelf") ~= nil, "CollectionShelf missing")
 	end)
 end

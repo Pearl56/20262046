@@ -320,12 +320,16 @@ function RoleController.Start()
 	screenGui.Enabled = false
 	screenGui.Parent = playerGui
 
-	local backdrop = Instance.new("Frame")
+	-- ใช้ TextButton ที่ตั้ง Modal = true เพื่อให้ปลดล็อกเมาส์กดไพ่ได้แม้ล็อกมุมมองบุคคลที่ 1 ในล็อบบี้
+	local backdrop = Instance.new("TextButton")
 	backdrop.Name = "Backdrop"
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.BackgroundColor3 = COLOR_BACKDROP
 	backdrop.BackgroundTransparency = 0.25
 	backdrop.BorderSizePixel = 0
+	backdrop.Text = ""
+	backdrop.AutoButtonColor = false
+	backdrop.Modal = true
 	backdrop.Parent = screenGui
 
 	local panel = Instance.new("Frame")
@@ -820,12 +824,6 @@ function RoleController.Start()
 
 	localPlayer:GetAttributeChangedSignal("Stage"):Connect(syncStageVisibility)
 	syncStageVisibility()
-
-	-- ขอรับ RoleOffer ปัจจุบันหากเซิร์ฟเวอร์ส่งมาก่อนที่ไคลเอนต์จะเชื่อมต่อ OnClientEvent เสร็จ
-	local initialStage = localPlayer:GetAttribute("Stage")
-	if initialStage == nil or initialStage == "Rolling" then
-		roleOfferRemote:FireServer()
-	end
 end
 
 return RoleController

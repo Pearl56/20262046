@@ -40,14 +40,14 @@
 
 | ข้อ | งาน | Place | เจ้าของ | สถานะ | Branch | ถูกบล็อกโดย | หมายเหตุ |
 |---|---|---|---|---|---|---|---|
-| 0.1 | โครงโปรเจกต์และกฎตั้งชื่อ | Shared | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | | เพิ่ม Constants สองแมพและเทสต์ครบแล้ว (29/29 ผ่าน) |
-| 0.3 | ทดสอบการเชื่อมต่อ Studio | ทั้งสอง | เครื่อง 1 | กำลังทำ | shared-0.1-1.1 | 0.1 | เครื่อง 1 ผ่านแล้ว เหลือยืนยันเครื่อง 2 |
-| 0.4 | ชุดทดสอบอัตโนมัติ | ทั้งสอง | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 0.1 | TestRunner + 5 ชุดเทสต์ (29/29 ผ่าน) |
-| 1.1 | GameData | Shared | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 0.1, 0.4 | ตรวจ ENABLED_* ใน TeleportData + เพิ่มเทสต์กรณีปฏิเสธครบแล้ว |
-| 1.2 | PlayerStateService | Game | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.1 | ทำเสร็จใน Studio + export ลง game/ แล้ว (รอ 1.1 ผ่าน) |
-| 1.3 | RoleService | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.3 | 1.1 | ปรับตามสเปกฉบับ 2 ครบแล้ว (Lobby/ClientReady/StartRequest/pure RollPair/debounce, 31/31 ผ่าน) |
-| 1.4 | UI เปิดไพ่ (เลือกเปิด 1 ใน 3) | Lobby | เครื่อง 1 | รอตรวจ | shared-0.1-1.1 | 1.3 | เปลี่ยนเป็นเปิดไพ่ 1 ใน 3 และทดสอบใน Studio แล้ว (รอ 1.1 ผ่าน) |
-| 1.6 | CardService และหน้าเลือกการ์ด | Lobby | | ถูกบล็อก | | 1.3 | |
+| 0.1 | โครงโปรเจกต์และกฎตั้งชื่อ | Shared | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | | ผ่านการตรวจแล้ว |
+| 0.3 | ทดสอบการเชื่อมต่อ Studio | ทั้งสอง | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 0.1 | ผ่านการตรวจแล้ว |
+| 0.4 | ชุดทดสอบอัตโนมัติ | ทั้งสอง | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 0.1 | ผ่านการตรวจแล้ว |
+| 1.1 | GameData | Shared | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 0.1, 0.4 | ผ่านและ merge เข้า main แล้ว |
+| 1.2 | PlayerStateService | Game | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 1.1 | ผ่านการตรวจแล้ว |
+| 1.3 | RoleService | Lobby | เครื่อง 2 | ผ่าน | lobby-1.3 | 1.1 | ผ่านและ merge เข้า main แล้ว |
+| 1.4 | UI เปิดไพ่ (เลือกเปิด 1 ใน 3) + ห้องล็อบบี้ 1st-Person | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.4 | 1.3 | สร้างห้องทำงานล็อบบี้ 1st-person + LobbyController (ClientReady/StartRequest/Notebook) + RoleController Modal, 32/32 ผ่าน |
+| 1.6 | CardService และหน้าเลือกการ์ด | Lobby | | ยังไม่เริ่ม | | 1.3 | ปลดล็อกแล้วหลัง 1.3 ผ่าน |
 | 1.7 | ย้ายข้ามแมพ (StartWorld + GameEntryService) | Lobby+Game | | ถูกบล็อก | | 1.2, 1.6 | ทำโดยคนเดียว หลังสองฝั่งเสร็จ |
 | 1.5 | HUD พื้นฐาน | Game | | ถูกบล็อก | | 1.2, 1.7 | |
 
@@ -94,9 +94,7 @@
 (สิ่งที่ยังแก้ไม่ได้หรือไม่แน่ใจ เขียนให้พอที่อีกคนอ่านแล้วช่วยต่อได้)
 
 - `game/Server/Main.server.luau` (และ `ServerScriptService.Main` ใน Studio) ยัง `require` `RoleService` และ `CardService` รวมอยู่ในฝั่ง `game/` (พร้อมคอมเมนต์เดิมว่า `RoleService` ต้องใช้ `PlayerStateService`) ควรแยก `Main` ของ Lobby กับ Game เมื่อแยก Place หรือให้เจ้าของ `game/` ปรับ
-- UI เดิมใน `lobby/Client/Controllers/RoleController.luau` ยังไม่ส่ง `ClientReady` และ `StartRequest` จึงยังไม่เปิดหน้าเปิดไพ่หลังปรับข้อ `1.3` (รอปรับในข้อ `1.4`)
 - Place ใน Roblox Studio (`2026-2046`, PlaceId `136461124024021`) ยังเป็น Place เดียวรวมโค้ด Lobby และ Game ยังไม่ได้สร้าง/แยก Place ที่ 2 ใน Experience
-- ข้อ `0.3` เชื่อมต่อผ่านแล้วบนเครื่อง 1 เหลือทดสอบการเชื่อมต่อบนเครื่อง 2
 
 ---
 
@@ -104,6 +102,7 @@
 
 รูปแบบ: `วันที่ เวลา · ชื่อ · ข้อ · ทำอะไรไปแล้ว · ที่ค้าง`
 
+- `2026-12-13 14:28 · Antigravity (เครื่อง 2) · 1.4 · อัปเดต 0.1-1.3 เป็นผ่านตามเจ้าของโปรเจกต์, เพิ่มผังห้องทำงานล็อบบี้ 1st-person ลงใน SPEC_PHASE_0_1.md, สร้างห้องทำงาน Workspace.Lobby (Desk/Notebook ProximityPrompt/CityWindow/MissionBoard/CollectionShelf/LobbySeat), สร้าง LobbyController เชื่อม ClientReady/StartRequest/LockFirstPerson, ปรับ RoleController ให้ Modal=true ปลดล็อกเมาส์เปิดไพ่ 1 ใน 3, เพิ่มเทสต์ใน 04_RoleUiTest (32/32 ผ่าน ไม่มี error), บันทึก Studio และเขียนรายงานที่ docs/reports/1.4.md บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
 - `2026-12-13 14:15 · Antigravity (เครื่อง 2) · 1.3 · ปรับ RoleService และ 03_RoleServiceTest ตามสเปกฉบับ 2 (Lobby Stage, ClientReady, StartRequest, pure RollPair, เก็บประวัติคู่ทั้งหมด, ลบ PlayerStateService ออก, ไม่อ่าน Stage จาก Attribute, ตรวจ extra args + debounce ต่อผู้เล่น), ซิงก์ Studio และรัน TestRunner ผ่าน 31/31 ไม่มี error, เขียนรายงานที่ docs/reports/1.3.md บน branch lobby-1.3 · รอตรวจและ merge เข้า main (UI เดิมข้อ 1.4 รอปรับส่ง ClientReady/StartRequest)`
 - `2026-12-13 13:48 · Antigravity (เครื่อง 1) · 0.1, 1.1 · แก้ตามผลตรวจ: เพิ่ม LOBBY_PLACE_ID/GAME_PLACE_ID/TELEPORT_DATA_VERSION/TELEPORT_RETRIES ใน Constants, ให้ GameData อ้าง TELEPORT_DATA_VERSION จาก Constants, เพิ่มการตรวจ ENABLED_PROVINCES/ENABLED_JOBS ใน BuildTeleportData และ ValidateTeleportData, เพิ่มเทสต์ใน 00_BaseSetupTest และ 01_GameDataTest (รันผ่าน 29/29 ไม่มี error), บันทึก Studio และอัปเดตรายงาน docs/reports/0.1-1.1.md บน branch shared-0.1-1.1 · รอผู้ตรวจตรวจและ merge เข้า main`
 - `2026-12-13 13:30 · Antigravity (เครื่อง 1) · 0.1, 0.3, 0.4, 1.1, 1.4 · จัดโครงสร้าง Git (shared/, game/, lobby/, ย้าย AGENTS.md/README.md/.gitignore ไป root), เพิ่ม Remotes ที่ขาด 3 ตัว, เพิ่ม GetTierFromValue + BuildTeleportData/ValidateTeleportData ใน Shared, เปลี่ยน UI 1.4 เป็นเปิดไพ่เลือกเปิด 1 ใน 3, บันทึก Studio (v8), รัน TestRunner ผ่าน 29/29 และสรุปรายงานที่ docs/reports/0.1-1.1.md · เหลือนำเข้า docs/SPEC_PHASE_0_1.md, ยืนยันเครื่อง 2 (0.3), แยก 2 Place ใน Studio และตรวจ/merge 1.1 เข้า main`

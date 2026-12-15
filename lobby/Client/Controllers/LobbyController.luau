@@ -222,26 +222,26 @@ local function createArrowButton(
 	return widget
 end
 
-local function buildCameraPoses(origin: Vector3): { [CameraView]: ViewPose }
+local function buildCameraPoses(origin: Vector3, roomCenterZ: number): { [CameraView]: ViewPose }
 	return {
 		Center = {
-			-- มุมมองเริ่มต้น: นั่งหน้าโต๊ะทำงาน เห็นสมุดบันทึก โคมไฟ และหน้าต่างเมืองเต็มตา
-			cframe = CFrame.lookAt(origin + Vector3.new(0, 5.4, 4.35), origin + Vector3.new(0, 4.55, -10)),
-			fov = 62,
+			-- มุมมองเริ่มต้น: นั่งโต๊ะทำงานชิดหน้าต่างห้องเช่าชั้น 2 เห็นสมุดบันทึก นาฬิกา โคมไฟ และวิวเมืองกรุงเทพฯ ด้านนอก
+			cframe = CFrame.lookAt(origin + Vector3.new(0, 5.45, 4.1), origin + Vector3.new(0, 4.25, -18)),
+			fov = 64,
 		},
 		Desk = {
-			-- ก้มมองของบนโต๊ะทำงานครบทั้งโต๊ะ (แก้วกาแฟ สมุดบันทึก ปากกา โคมไฟ) ก่อนเลือกกดเปิด
+			-- ก้มมองของบนโต๊ะทำงานครบทั้งโต๊ะ (นาฬิกา แก้วกาแฟ สมุดบันทึก ปากกา โคมไฟ) ก่อนเลือกกดเปิด
 			cframe = CFrame.lookAt(origin + Vector3.new(0, 6.75, 2.75), origin + Vector3.new(0, 3.35, -0.35)),
 			fov = 60,
 		},
 		Left = {
 			-- หันซ้ายมองแผนผังภารกิจ (ปักหมุด 4 จังหวัด)
-			cframe = CFrame.lookAt(origin + Vector3.new(-3.2, 5.45, 0.2), origin + Vector3.new(-11.3, 5.35, 0)),
+			cframe = CFrame.lookAt(Vector3.new(-3.0, origin.Y + 5.45, roomCenterZ + 0.2), Vector3.new(-11.3, origin.Y + 5.35, roomCenterZ)),
 			fov = 56,
 		},
 		Right = {
 			-- หันขวามองชั้นสะสม (ตราประทับ การ์ด)
-			cframe = CFrame.lookAt(origin + Vector3.new(3.2, 5.05, 0.2), origin + Vector3.new(11.3, 4.85, 0)),
+			cframe = CFrame.lookAt(Vector3.new(3.0, origin.Y + 5.05, roomCenterZ + 0.2), Vector3.new(11.3, origin.Y + 4.85, roomCenterZ)),
 			fov = 56,
 		},
 	}
@@ -289,16 +289,76 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 	local collectionShelf = if lobbyFolder then lobbyFolder:FindFirstChild("CollectionShelf") else nil
 	local startPrompt = if notebook then notebook:WaitForChild("StartPrompt", 10) else nil
 
-	-- คำนวณจุดศูนย์กลางห้องทำงานอ้างอิงจากโต๊ะทำงาน (หรือค่าเริ่มต้น)
-	local origin = Vector3.new(0, 0, -40)
+	-- คำนวณจุดศูนย์กลางโต๊ะทำงานและจุดศูนย์กลางห้อง (สำหรับหันซ้าย/ขวาไปบอร์ดและชั้นสะสม)
+	local origin = Vector3.new(0, 0, -47)
+	local roomCenterZ = -40
 	if deskModel then
 		local deskTop = deskModel:FindFirstChild("DeskTop")
 		if deskTop and deskTop:IsA("BasePart") then
 			origin = Vector3.new(deskTop.Position.X, deskTop.Position.Y - 3.1, deskTop.Position.Z + 0.5)
 		end
 	end
+	if missionBoard then
+		local boardFrame = missionBoard:FindFirstChild("BoardFrame")
+		if boardFrame and boardFrame:IsA("BasePart") then
+			roomCenterZ = boardFrame.Position.Z
+		end
+	end
 
-	local poses = buildCameraPoses(origin)
+	local poses = buildCameraPoses(origin, roomCenterZ)
+
+	-- เตรียมนาฬิกาตั้งโต๊ะบอกเวลาเรียลไทม์ และรายการรถวิ่งผ่านนอกหน้าต่างเมือง
+	local clockTimeLabel: TextLabel? = nil
+	if deskModel then
+		local deskClock = deskModel:FindFirstChild("DeskClock")
+		local clockFace = if deskClock then deskClock:FindFirstChild("ClockFace") else nil
+		local clockGui = if clockFace then clockFace:FindFirstChild("ClockDisplayGui") else nil
+		if clockGui then
+			local found = clockGui:FindFirstChild("TimeLabel", true)
+			if found and found:IsA("TextLabel") then
+				clockTimeLabel = found
+			end
+		end
+	end
+
+	type TrafficEntry = {
+		model: Model,
+		x: number,
+		y: number,
+		z: number,
+		dir: number,
+		speed: number,
+		minX: number,
+		maxX: number,
+		rotY: number,
+	}
+	local trafficList: { TrafficEntry } = {}
+	local cityWindow = if lobbyFolder then lobbyFolder:FindFirstChild("CityWindow") else nil
+	local trafficFolder = if cityWindow then cityWindow:FindFirstChild("CityTraffic") else nil
+	if trafficFolder then
+		for _, child in ipairs(trafficFolder:GetChildren()) do
+			if child:IsA("Model") then
+				local piv = child:GetPivot()
+				local dirAttr = child:GetAttribute("Direction")
+				local speedAttr = child:GetAttribute("Speed")
+				local minAttr = child:GetAttribute("MinX")
+				local maxAttr = child:GetAttribute("MaxX")
+				local dir = if type(dirAttr) == "number" then dirAttr else 1
+				table.insert(trafficList, {
+					model = child,
+					x = piv.Position.X,
+					y = piv.Position.Y,
+					z = piv.Position.Z,
+					dir = dir,
+					speed = if type(speedAttr) == "number" then speedAttr else 14,
+					minX = if type(minAttr) == "number" then minAttr else -82,
+					maxX = if type(maxAttr) == "number" then maxAttr else 82,
+					rotY = if dir >= 0 then 0 else math.pi,
+				})
+			end
+		end
+	end
+	local lastClockSecond = -1
 	local currentView: CameraView = "Center"
 	local isTransitioning = false
 	local transitionToken = 0
@@ -666,6 +726,32 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 		-- อัปเดตมุมเปิดปกหน้า 3 มิติของสมุดบันทึกตามค่า coverAngleValue อย่างนุ่มนวล
 		if frontCoverModel and frontCoverModel:IsA("Model") and coverClosedPivot then
 			frontCoverModel:PivotTo(coverClosedPivot * CFrame.Angles(0, 0, math.rad(coverAngleValue.Value)))
+		end
+
+		-- อัปเดตเวลานาฬิกาดิจิทัลบนโต๊ะทุกวินาที (เวลาจริงของเครื่องผู้เล่น)
+		if clockTimeLabel then
+			local nowTable = os.date("*t")
+			if nowTable and nowTable.sec ~= lastClockSecond then
+				lastClockSecond = nowTable.sec
+				local colon = if (nowTable.sec % 2 == 0) then ":" else " "
+				clockTimeLabel.Text = string.format("%02d%s%02d", nowTable.hour, colon, nowTable.min)
+			end
+		end
+
+		-- ขับเคลื่อนรถบนถนนนอกหน้าต่างเมืองอย่างนุ่มนวล
+		if #trafficList > 0 then
+			local stepDt = math.min(dt, 0.1)
+			for _, v in ipairs(trafficList) do
+				if v.model.Parent ~= nil then
+					v.x += v.dir * v.speed * stepDt
+					if v.dir > 0 and v.x > v.maxX then
+						v.x = v.minX
+					elseif v.dir < 0 and v.x < v.minX then
+						v.x = v.maxX
+					end
+					v.model:PivotTo(CFrame.new(v.x, v.y, v.z) * CFrame.Angles(0, v.rotY, 0))
+				end
+			end
 		end
 
 		-- Parallax นุ่มนวลตามตำแหน่งเมาส์เฉพาะตอนกำลังสำรวจห้องและไม่ได้เลื่อนกล้อง

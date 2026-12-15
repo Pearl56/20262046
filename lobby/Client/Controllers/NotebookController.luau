@@ -59,9 +59,9 @@ local TOTAL_SLOTS = GRID_COLS * GRID_ROWS
 local MEDAL_SLOTS = 6
 local PAGE_COUNT = 2
 
-local OPEN_DURATION = 0.65
-local CLOSE_DURATION = 0.34
-local PAGE_FLIP_DURATION = 0.36
+local OPEN_DURATION = 0.58
+local CLOSE_DURATION = 0.36
+local PAGE_FLIP_DURATION = 0.44
 
 local NotebookController = {}
 NotebookController.GRID_COLS = GRID_COLS
@@ -82,6 +82,8 @@ local bookShellRef: Frame? = nil
 local spread1Ref: Frame? = nil
 local spread2Ref: Frame? = nil
 local pageFlipSheetRef: Frame? = nil
+local pageFlipGradientRef: UIGradient? = nil
+local pageFlipShadowRef: Frame? = nil
 local coverFlapRef: Frame? = nil
 local startSlotHintRef: TextLabel? = nil
 local callbacksRef: NotebookCallbacks = {}
@@ -408,10 +410,34 @@ local function flipToPage(targetPage: number)
 
 	local goingForward = targetPage > currentPage
 	local halfTime = PAGE_FLIP_DURATION * 0.5
+	local flipGrad = pageFlipGradientRef
+	local flipShadow = pageFlipShadowRef
 
-	-- ขั้น 1: กระดาษพลิกเข้าสู่สันสมุดตรงกลาง
+	-- ขั้น 1: กระดาษค่อยๆ ยกโค้งเข้าหาสันสมุดตรงกลางพร้อมเงาพาดลงหน้าเดิม
 	sheet.Visible = true
-	sheet.BackgroundTransparency = 0.08
+	sheet.BackgroundTransparency = 0.02
+	if flipGrad then
+		flipGrad.Rotation = if goingForward then 0 else 180
+	end
+	if flipShadow then
+		flipShadow.Visible = true
+		flipShadow.BackgroundTransparency = 0.88
+		if goingForward then
+			flipShadow.AnchorPoint = Vector2.new(0, 0)
+			flipShadow.Position = UDim2.new(0.5, 5, 0, 0)
+			flipShadow.Size = UDim2.new(0.5, -5, 1, 0)
+		else
+			flipShadow.AnchorPoint = Vector2.new(1, 0)
+			flipShadow.Position = UDim2.new(0.5, -5, 0, 0)
+			flipShadow.Size = UDim2.new(0.5, -5, 1, 0)
+		end
+		TweenService:Create(
+			flipShadow,
+			TweenInfo.new(halfTime, Enum.EasingStyle.Sine, Enum.EasingDirection.In),
+			{ BackgroundTransparency = 0.62 }
+		):Play()
+	end
+
 	if goingForward then
 		sheet.AnchorPoint = Vector2.new(0, 0)
 		sheet.Position = UDim2.new(0.5, 5, 0, 0)
@@ -424,8 +450,8 @@ local function flipToPage(targetPage: number)
 
 	TweenService:Create(
 		sheet,
-		TweenInfo.new(halfTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Size = UDim2.new(0.01, 0, 1, 0) }
+		TweenInfo.new(halfTime, Enum.EasingStyle.Sine, Enum.EasingDirection.In),
+		{ Size = UDim2.new(0.015, 0, 1, 0) }
 	):Play()
 
 	task.spawn(function()
@@ -436,23 +462,43 @@ local function flipToPage(targetPage: number)
 
 		applyPageVisibility(targetPage)
 
-		-- ขั้น 2: กระดาษคลี่ลงฝั่งตรงข้ามของสันสมุด
+		-- ขั้น 2: กระดาษคลี่ลงอีกฝั่งของสันสมุดอย่างนุ่มนวลพร้อมจางเงา
+		if flipGrad then
+			flipGrad.Rotation = if goingForward then 180 else 0
+		end
 		if goingForward then
 			sheet.AnchorPoint = Vector2.new(1, 0)
 			sheet.Position = UDim2.new(0.5, -5, 0, 0)
-			sheet.Size = UDim2.new(0.01, 0, 1, 0)
+			sheet.Size = UDim2.new(0.015, 0, 1, 0)
 		else
 			sheet.AnchorPoint = Vector2.new(0, 0)
 			sheet.Position = UDim2.new(0.5, 5, 0, 0)
-			sheet.Size = UDim2.new(0.01, 0, 1, 0)
+			sheet.Size = UDim2.new(0.015, 0, 1, 0)
+		end
+
+		if flipShadow then
+			if goingForward then
+				flipShadow.AnchorPoint = Vector2.new(1, 0)
+				flipShadow.Position = UDim2.new(0.5, -5, 0, 0)
+				flipShadow.Size = UDim2.new(0.5, -5, 1, 0)
+			else
+				flipShadow.AnchorPoint = Vector2.new(0, 0)
+				flipShadow.Position = UDim2.new(0.5, 5, 0, 0)
+				flipShadow.Size = UDim2.new(0.5, -5, 1, 0)
+			end
+			TweenService:Create(
+				flipShadow,
+				TweenInfo.new(halfTime, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
+				{ BackgroundTransparency = 1 }
+			):Play()
 		end
 
 		TweenService:Create(
 			sheet,
-			TweenInfo.new(halfTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			TweenInfo.new(halfTime, Enum.EasingStyle.Sine, Enum.EasingDirection.Out),
 			{
 				Size = UDim2.new(0.5, -5, 1, 0),
-				BackgroundTransparency = 1,
+				BackgroundTransparency = 0.96,
 			}
 		):Play()
 
@@ -461,6 +507,9 @@ local function flipToPage(targetPage: number)
 			return
 		end
 		sheet.Visible = false
+		if flipShadow then
+			flipShadow.Visible = false
+		end
 		isAnimating = false
 	end)
 end
@@ -471,6 +520,9 @@ function NotebookController.HideTemporarily()
 	isAnimating = false
 	if pageFlipSheetRef then
 		pageFlipSheetRef.Visible = false
+	end
+	if pageFlipShadowRef then
+		pageFlipShadowRef.Visible = false
 	end
 	if screenGuiRef then
 		screenGuiRef.Enabled = false
@@ -491,6 +543,9 @@ function NotebookController.ShowImmediate()
 	coverFlapRef.Visible = false
 	if pageFlipSheetRef then
 		pageFlipSheetRef.Visible = false
+	end
+	if pageFlipShadowRef then
+		pageFlipShadowRef.Visible = false
 	end
 	applyPageVisibility(currentPage)
 end
@@ -513,33 +568,37 @@ function NotebookController.Open()
 	if pageFlipSheetRef then
 		pageFlipSheetRef.Visible = false
 	end
+	if pageFlipShadowRef then
+		pageFlipShadowRef.Visible = false
+	end
 
 	screenGuiRef.Enabled = true
 	backdropRef.BackgroundTransparency = 1
-	bookShellRef.Size = UDim2.new(0.42, 0, 0.78, 0)
+	bookShellRef.Size = UDim2.new(0.46, 0, 0.74, 0)
 	coverFlapRef.Visible = true
+	coverFlapRef.AnchorPoint = Vector2.new(0, 0)
 	coverFlapRef.Position = UDim2.fromScale(0, 0)
 	coverFlapRef.Size = UDim2.fromScale(1, 1)
 	coverFlapRef.BackgroundTransparency = 0
 
 	TweenService:Create(
 		backdropRef,
-		TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ BackgroundTransparency = 0.36 }
+		TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ BackgroundTransparency = 0.34 }
 	):Play()
 
 	TweenService:Create(
 		bookShellRef,
-		TweenInfo.new(OPEN_DURATION, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+		TweenInfo.new(OPEN_DURATION, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
 		{ Size = UDim2.new(0.92, 0, 0.84, 0) }
 	):Play()
 
 	TweenService:Create(
 		coverFlapRef,
-		TweenInfo.new(OPEN_DURATION * 0.92, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
+		TweenInfo.new(OPEN_DURATION * 0.9, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
 		{
-			Size = UDim2.fromScale(0.01, 1),
-			BackgroundTransparency = 0.25,
+			Size = UDim2.fromScale(0.008, 1),
+			BackgroundTransparency = 0.2,
 		}
 	):Play()
 
@@ -572,6 +631,9 @@ function NotebookController.Close()
 
 	if pageFlipSheetRef then
 		pageFlipSheetRef.Visible = false
+	end
+	if pageFlipShadowRef then
+		pageFlipShadowRef.Visible = false
 	end
 
 	coverFlapRef.Visible = true
@@ -676,26 +738,103 @@ function NotebookController.Start(callbacks: NotebookCallbacks?)
 	local shellPad = Instance.new("UIPadding")
 	shellPad.PaddingTop = UDim.new(0, 14)
 	shellPad.PaddingBottom = UDim.new(0, 14)
-	shellPad.PaddingLeft = UDim.new(0, 14)
-	shellPad.PaddingRight = UDim.new(0, 14)
+	shellPad.PaddingLeft = UDim.new(0, 18)
+	shellPad.PaddingRight = UDim.new(0, 18)
 	shellPad.Parent = bookShell
+
+	-- ชั้นความหนาปึกกระดาษด้านซ้ายและขวาของเล่มสมุด
+	local leftStack = Instance.new("Frame")
+	leftStack.Name = "LeftPageStack"
+	leftStack.Position = UDim2.new(0, -6, 0, 5)
+	leftStack.Size = UDim2.new(0, 8, 1, -10)
+	leftStack.BackgroundColor3 = Color3.fromRGB(218, 206, 178)
+	leftStack.BorderSizePixel = 0
+	leftStack.Parent = bookShell
+	makeCorner(leftStack, 4)
+
+	local rightStack = Instance.new("Frame")
+	rightStack.Name = "RightPageStack"
+	rightStack.AnchorPoint = Vector2.new(1, 0)
+	rightStack.Position = UDim2.new(1, 6, 0, 5)
+	rightStack.Size = UDim2.new(0, 8, 1, -10)
+	rightStack.BackgroundColor3 = Color3.fromRGB(218, 206, 178)
+	rightStack.BorderSizePixel = 0
+	rightStack.Parent = bookShell
+	makeCorner(rightStack, 4)
 
 	local pagesHost = Instance.new("Frame")
 	pagesHost.Name = "PagesHost"
 	pagesHost.Size = UDim2.fromScale(1, 1)
 	pagesHost.BackgroundTransparency = 1
+	pagesHost.ZIndex = 2
 	pagesHost.Parent = bookShell
 
-	-- สันสมุดตรงกลาง (แสดงร่วมทุกหน้า)
+	-- สันสมุดตรงกลางพร้อมแสงเงาแบบร่องหนังสือจริง
 	local spine = Instance.new("Frame")
 	spine.Name = "Spine"
 	spine.AnchorPoint = Vector2.new(0.5, 0)
 	spine.Position = UDim2.fromScale(0.5, 0)
-	spine.Size = UDim2.new(0, 10, 1, 0)
+	spine.Size = UDim2.new(0, 12, 1, 0)
 	spine.BackgroundColor3 = COLOR_SPINE
 	spine.BorderSizePixel = 0
-	spine.ZIndex = 3
+	spine.ZIndex = 4
 	spine.Parent = pagesHost
+
+	local spineGrad = Instance.new("UIGradient")
+	spineGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(14, 22, 38)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40, 54, 86)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 22, 38)),
+	})
+	spineGrad.Parent = spine
+
+	-- เงาโค้งร่องสันสมุดบนหน้าซ้ายและหน้าขวา (ให้ความรู้สึกกระดาษโค้งเข้าสันเล่ม)
+	local leftGutterShadow = Instance.new("Frame")
+	leftGutterShadow.Name = "LeftGutterShadow"
+	leftGutterShadow.AnchorPoint = Vector2.new(1, 0)
+	leftGutterShadow.Position = UDim2.new(0.5, -5, 0, 0)
+	leftGutterShadow.Size = UDim2.new(0, 34, 1, 0)
+	leftGutterShadow.BackgroundColor3 = Color3.fromRGB(82, 64, 42)
+	leftGutterShadow.BorderSizePixel = 0
+	leftGutterShadow.ZIndex = 4
+	leftGutterShadow.Parent = pagesHost
+	local lgsGrad = Instance.new("UIGradient")
+	lgsGrad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.65, 0.9),
+		NumberSequenceKeypoint.new(1, 0.62),
+	})
+	lgsGrad.Parent = leftGutterShadow
+
+	local rightGutterShadow = Instance.new("Frame")
+	rightGutterShadow.Name = "RightGutterShadow"
+	rightGutterShadow.AnchorPoint = Vector2.new(0, 0)
+	rightGutterShadow.Position = UDim2.new(0.5, 5, 0, 0)
+	rightGutterShadow.Size = UDim2.new(0, 34, 1, 0)
+	rightGutterShadow.BackgroundColor3 = Color3.fromRGB(82, 64, 42)
+	rightGutterShadow.BorderSizePixel = 0
+	rightGutterShadow.ZIndex = 4
+	rightGutterShadow.Parent = pagesHost
+	local rgsGrad = Instance.new("UIGradient")
+	rgsGrad.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.62),
+		NumberSequenceKeypoint.new(0.35, 0.9),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	rgsGrad.Parent = rightGutterShadow
+
+	-- ริบบิ้นคั่นหน้าสีแดงเลือดหมูพาดจากด้านบนสันสมุด
+	local ribbonBookmark = Instance.new("Frame")
+	ribbonBookmark.Name = "RibbonBookmark"
+	ribbonBookmark.AnchorPoint = Vector2.new(0.5, 0)
+	ribbonBookmark.Position = UDim2.new(0.5, 0, 0, -14)
+	ribbonBookmark.Size = UDim2.fromOffset(18, 66)
+	ribbonBookmark.BackgroundColor3 = Color3.fromRGB(164, 42, 56)
+	ribbonBookmark.BorderSizePixel = 0
+	ribbonBookmark.ZIndex = 6
+	ribbonBookmark.Parent = pagesHost
+	makeCorner(ribbonBookmark, 3)
+	makeStroke(ribbonBookmark, COLOR_COVER_GOLD, 1, 0.35)
 
 	-- =====================================================================
 	-- หน้าที่ 1 (Spread 1): ซ้าย = โปรไฟล์+เหรียญตรา | ขวา = ตารางสแตมป์ 3x4
@@ -1377,7 +1516,19 @@ function NotebookController.Start(callbacks: NotebookCallbacks?)
 		NotebookController.Close()
 	end)
 
-	-- แผ่นกระดาษสำหรับแอนิเมชันพลิกหน้าสมุด
+	-- เงาพาดบนหน้ากระดาษระหว่างพลิกหน้า
+	local pageFlipShadow = Instance.new("Frame")
+	pageFlipShadow.Name = "PageFlipShadow"
+	pageFlipShadow.BackgroundColor3 = Color3.fromRGB(36, 28, 18)
+	pageFlipShadow.BackgroundTransparency = 1
+	pageFlipShadow.BorderSizePixel = 0
+	pageFlipShadow.ZIndex = 7
+	pageFlipShadow.Visible = false
+	pageFlipShadow.Parent = pagesHost
+	makeCorner(pageFlipShadow, 10)
+	pageFlipShadowRef = pageFlipShadow
+
+	-- แผ่นกระดาษพร้อมไล่เฉดแสงเงาโค้งสำหรับแอนิเมชันพลิกหน้าสมุด
 	local pageFlipSheet = Instance.new("Frame")
 	pageFlipSheet.Name = "PageFlipSheet"
 	pageFlipSheet.BackgroundColor3 = COLOR_PAPER
@@ -1389,19 +1540,57 @@ function NotebookController.Start(callbacks: NotebookCallbacks?)
 	makeStroke(pageFlipSheet, COLOR_PAPER_STROKE, 1.5, 0.2)
 	pageFlipSheetRef = pageFlipSheet
 
-	-- แผ่นปกสมุดสำหรับแอนิเมชันกางเปิด/พับปิดช้าๆ
+	local flipGrad = Instance.new("UIGradient")
+	flipGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(214, 200, 172)),
+		ColorSequenceKeypoint.new(0.28, Color3.fromRGB(252, 246, 232)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(238, 228, 204)),
+	})
+	flipGrad.Parent = pageFlipSheet
+	pageFlipGradientRef = flipGrad
+
+	-- แผ่นปกหนังสีกรมท่าพร้อมกรอบทองและตรา 2026–2046 สำหรับแอนิเมชันกางเปิด/พับปิดช้าๆ
 	local coverFlap = Instance.new("Frame")
 	coverFlap.Name = "CoverFlap"
 	coverFlap.Position = UDim2.fromScale(0, 0)
 	coverFlap.Size = UDim2.fromScale(1, 1)
 	coverFlap.BackgroundColor3 = COLOR_COVER
 	coverFlap.BorderSizePixel = 0
+	coverFlap.ClipsDescendants = true
 	coverFlap.ZIndex = 10
 	coverFlap.Visible = false
 	coverFlap.Parent = bookShell
 	makeCorner(coverFlap, 12)
-	makeStroke(coverFlap, COLOR_COVER_GOLD, 2, 0.2)
+	makeStroke(coverFlap, COLOR_COVER_GOLD, 2, 0.15)
 	coverFlapRef = coverFlap
+
+	local flapGrad = Instance.new("UIGradient")
+	flapGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 28, 52)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(32, 48, 82)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 24, 44)),
+	})
+	flapGrad.Parent = coverFlap
+
+	local flapInnerFrame = Instance.new("Frame")
+	flapInnerFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	flapInnerFrame.Position = UDim2.fromScale(0.5, 0.5)
+	flapInnerFrame.Size = UDim2.new(1, -36, 1, -36)
+	flapInnerFrame.BackgroundTransparency = 1
+	flapInnerFrame.Parent = coverFlap
+	makeCorner(flapInnerFrame, 10)
+	makeStroke(flapInnerFrame, COLOR_COVER_GOLD, 1.5, 0.35)
+
+	local flapEmblem = Instance.new("TextLabel")
+	flapEmblem.AnchorPoint = Vector2.new(0.5, 0.5)
+	flapEmblem.Position = UDim2.fromScale(0.5, 0.5)
+	flapEmblem.Size = UDim2.new(0.9, 0, 0, 64)
+	flapEmblem.BackgroundTransparency = 1
+	flapEmblem.FontFace = FONT_BOLD
+	flapEmblem.Text = "2026 — 2046"
+	flapEmblem.TextColor3 = COLOR_COVER_GOLD
+	flapEmblem.TextSize = 28
+	flapEmblem.Parent = flapInnerFrame
 end
 
 return NotebookController

@@ -327,7 +327,29 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 	hoverHighlight.Parent = Workspace
 
 	local notebookBaseCFrame: CFrame? = if notebook and notebook:IsA("BasePart") then notebook.CFrame else nil
+	local frontCoverModel = if notebook then notebook:FindFirstChild("FrontCoverModel") else nil
+	local coverClosedPivot: CFrame? = if frontCoverModel and frontCoverModel:IsA("Model") then frontCoverModel:GetPivot() else nil
+	local coverAngleValue = Instance.new("NumberValue")
+	coverAngleValue.Value = 0
+	local activeCoverTween: Tween? = nil
+	local isNotebookCoverOpen = false
 	local hoveredObject: Instance? = nil
+
+	local function tweenCoverAngle(targetDeg: number, duration: number, style: Enum.EasingStyle?, direction: Enum.EasingDirection?)
+		if not (frontCoverModel and frontCoverModel:IsA("Model") and coverClosedPivot) then
+			return
+		end
+		if activeCoverTween then
+			activeCoverTween:Cancel()
+		end
+		local info = TweenInfo.new(
+			duration,
+			style or Enum.EasingStyle.Sine,
+			direction or Enum.EasingDirection.InOut
+		)
+		activeCoverTween = TweenService:Create(coverAngleValue, info, { Value = targetDeg })
+		;(activeCoverTween :: Tween):Play()
+	end
 
 	-- สถานะโคมไฟตั้งโต๊ะ (คลิกเปิด/ปิดไฟได้ตอนก้มมองโต๊ะ)
 	local lampHead = if deskModel then deskModel:FindFirstChild("DeskLampHead") else nil
@@ -396,12 +418,8 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 		hoveredObject = nil
 		hoverHighlight.Adornee = nil
 		hoverHighlight.Enabled = false
-		if notebook and notebook:IsA("BasePart") and notebookBaseCFrame then
-			TweenService:Create(
-				notebook,
-				TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ CFrame = notebookBaseCFrame }
-			):Play()
+		if not isNotebookCoverOpen then
+			tweenCoverAngle(0, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		end
 	end
 
@@ -479,7 +497,9 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 	end
 
 	returnToDeskFn = function()
-		transitionToView("Desk", 0.36)
+		isNotebookCoverOpen = false
+		tweenCoverAngle(0, 0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+		transitionToView("Desk", 0.42)
 	end
 
 	fireStartRequestFn = function()
@@ -504,14 +524,15 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 		if not canExploreRoom() then
 			return
 		end
+		isNotebookCoverOpen = true
 		clearHover()
 		navGui.Enabled = false
 
-		-- ซูมกล้องเข้าหาสมุดบันทึกอย่างนุ่มนวลแล้วค่อยๆ กางสมุดออก
+		-- ซูมกล้องเข้าหาสมุดบันทึกพร้อมเปิดปกหน้า 3 มิติช้าๆ อย่างสมจริง ก่อนกางหน้าสมุด UI
 		if notebook and notebook:IsA("BasePart") then
 			local focusCFrame = CFrame.lookAt(
-				notebook.Position + Vector3.new(0, 2.35, 1.35),
-				notebook.Position
+				notebook.Position + Vector3.new(-0.32, 2.55, 1.18),
+				notebook.Position + Vector3.new(-0.22, 0.08, 0)
 			)
 			if activeCFrameTween then
 				activeCFrameTween:Cancel()
@@ -519,15 +540,17 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 			if activeFovTween then
 				activeFovTween:Cancel()
 			end
-			local info = TweenInfo.new(0.32, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+			local info = TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 			activeCFrameTween = TweenService:Create(camCFrameValue, info, { Value = focusCFrame })
-			activeFovTween = TweenService:Create(camFovValue, info, { Value = 45 })
+			activeFovTween = TweenService:Create(camFovValue, info, { Value = 44 })
 			;(activeCFrameTween :: Tween):Play()
 			;(activeFovTween :: Tween):Play()
 		end
 
+		tweenCoverAngle(158, 0.56, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+
 		task.spawn(function()
-			task.wait(0.22)
+			task.wait(0.42)
 			if callbacksRef.onNotebookOpenRequested then
 				callbacksRef.onNotebookOpenRequested()
 			else
@@ -640,6 +663,11 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 			setCharacterHiddenLocally(localPlayer.Character, true)
 		end
 
+		-- อัปเดตมุมเปิดปกหน้า 3 มิติของสมุดบันทึกตามค่า coverAngleValue อย่างนุ่มนวล
+		if frontCoverModel and frontCoverModel:IsA("Model") and coverClosedPivot then
+			frontCoverModel:PivotTo(coverClosedPivot * CFrame.Angles(0, 0, math.rad(coverAngleValue.Value)))
+		end
+
 		-- Parallax นุ่มนวลตามตำแหน่งเมาส์เฉพาะตอนกำลังสำรวจห้องและไม่ได้เลื่อนกล้อง
 		local targetX = 0
 		local targetY = 0
@@ -656,23 +684,16 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 				local hit = raycastFromViewportPoint(mousePos)
 				local targetObj, targetKind = resolveInteractiveTarget(hit)
 				if targetObj ~= hoveredObject then
-					if hoveredObject == notebook and notebook and notebook:IsA("BasePart") and notebookBaseCFrame then
-						TweenService:Create(
-							notebook,
-							TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{ CFrame = notebookBaseCFrame }
-						):Play()
+					if hoveredObject == notebook and not isNotebookCoverOpen then
+						tweenCoverAngle(0, 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 					end
 					hoveredObject = targetObj
 					if targetObj then
 						hoverHighlight.Adornee = targetObj
 						hoverHighlight.Enabled = true
-						if targetKind == "Notebook" and notebook and notebook:IsA("BasePart") and notebookBaseCFrame then
-							TweenService:Create(
-								notebook,
-								TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-								{ CFrame = notebookBaseCFrame * CFrame.new(0, 0.08, 0) }
-							):Play()
+						if targetKind == "Notebook" and not isNotebookCoverOpen then
+							-- แง้มปกสมุดขึ้นเบาๆ 10 องศาเมื่อชี้เมาส์บนโต๊ะทำงาน
+							tweenCoverAngle(10, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 						end
 					else
 						hoverHighlight.Adornee = nil

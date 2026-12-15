@@ -13,6 +13,7 @@ export type NavDirection = "Left" | "Right" | "Down" | "Up"
 
 export type LobbyCallbacks = {
 	onNotebookOpenRequested: (() -> ())?,
+	onPhoneOpenRequested: (() -> ())?,
 	isModalUiOpen: (() -> boolean)?,
 }
 
@@ -307,8 +308,10 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 
 	local poses = buildCameraPoses(origin, roomCenterZ)
 
-	-- เตรียมนาฬิกาตั้งโต๊ะบอกเวลาเรียลไทม์ และรายการรถวิ่งผ่านนอกหน้าต่างเมือง
+	-- เตรียมนาฬิกาตั้งโต๊ะ โทรศัพท์บนโต๊ะ และรายการรถวิ่งผ่านนอกหน้าต่างเมือง
 	local clockTimeLabel: TextLabel? = nil
+	local phoneMiniTimeLabel: TextLabel? = nil
+	local deskPhone = if deskModel then deskModel:FindFirstChild("DeskPhone") else nil
 	if deskModel then
 		local deskClock = deskModel:FindFirstChild("DeskClock")
 		local clockFace = if deskClock then deskClock:FindFirstChild("ClockFace") else nil
@@ -318,6 +321,12 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 			if found and found:IsA("TextLabel") then
 				clockTimeLabel = found
 			end
+		end
+	end
+	if deskPhone then
+		local foundMini = deskPhone:FindFirstChild("MiniTime", true)
+		if foundMini and foundMini:IsA("TextLabel") then
+			phoneMiniTimeLabel = foundMini
 		end
 	end
 
@@ -645,9 +654,16 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 		if not hitPart then
 			return nil, nil
 		end
+		local activePhone = deskPhone or (if deskModel then deskModel:FindFirstChild("DeskPhone") else nil)
+		if activePhone then
+			deskPhone = activePhone
+		end
 		if currentView == "Desk" then
 			if notebook and (hitPart == notebook or hitPart:IsDescendantOf(notebook)) then
 				return notebook, "Notebook"
+			end
+			if activePhone and (hitPart == activePhone or hitPart:IsDescendantOf(activePhone)) then
+				return activePhone, "DeskPhone"
 			end
 			if (lampHead and hitPart == lampHead) or (lampStand and hitPart == lampStand) then
 				return lampHead, "DeskLamp"
@@ -655,6 +671,9 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 		elseif currentView == "Center" then
 			if notebook and (hitPart == notebook or hitPart:IsDescendantOf(notebook)) then
 				return notebook, "NotebookFromCenter"
+			end
+			if activePhone and (hitPart == activePhone or hitPart:IsDescendantOf(activePhone)) then
+				return activePhone, "DeskPhone"
 			end
 		elseif currentView == "Left" then
 			if missionBoard and hitPart:IsDescendantOf(missionBoard) and string.sub(hitPart.Name, 1, 13) == "ProvinceNote_" then
@@ -728,13 +747,18 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 			frontCoverModel:PivotTo(coverClosedPivot * CFrame.Angles(0, 0, math.rad(coverAngleValue.Value)))
 		end
 
-		-- อัปเดตเวลานาฬิกาดิจิทัลบนโต๊ะทุกวินาที (เวลาจริงของเครื่องผู้เล่น)
-		if clockTimeLabel then
+		-- อัปเดตเวลานาฬิกาดิจิทัลและจอโทรศัพท์บนโต๊ะทุกวินาที (เวลาจริงของเครื่องผู้เล่น)
+		if clockTimeLabel or phoneMiniTimeLabel then
 			local nowTable = os.date("*t")
 			if nowTable and nowTable.sec ~= lastClockSecond then
 				lastClockSecond = nowTable.sec
 				local colon = if (nowTable.sec % 2 == 0) then ":" else " "
-				clockTimeLabel.Text = string.format("%02d%s%02d", nowTable.hour, colon, nowTable.min)
+				if clockTimeLabel then
+					clockTimeLabel.Text = string.format("%02d%s%02d", nowTable.hour, colon, nowTable.min)
+				end
+				if phoneMiniTimeLabel then
+					phoneMiniTimeLabel.Text = string.format("%02d:%02d", nowTable.hour, nowTable.min)
+				end
 			end
 		end
 
@@ -836,6 +860,11 @@ function LobbyController.Start(callbacks: LobbyCallbacks?)
 				transitionToView("Desk")
 			elseif targetKind == "Notebook" then
 				triggerNotebookOpen()
+			elseif targetKind == "DeskPhone" then
+				clearHover()
+				if callbacksRef.onPhoneOpenRequested then
+					callbacksRef.onPhoneOpenRequested()
+				end
 			elseif targetKind == "DeskLamp" then
 				toggleDeskLamp()
 			elseif targetKind == "ProvinceNote" or targetKind == "CollectionSlot" then

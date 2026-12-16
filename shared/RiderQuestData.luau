@@ -40,14 +40,22 @@ RiderQuestData.LightingQ1 = table.freeze({
 	AtmosphereDecay = Color3.fromRGB(186, 142, 108),
 })
 
--- บทพูดเปิดเควส 1: รอบเช้า (ตรงตามเอกสาร "บทเปิดเควสและฉาก: ไรเดอร์")
+-- บทพูดเปิดเควส 1: รอบเช้า (ตรงตามเอกสาร "บทเปิดเควสและฉาก: ไรเดอร์" + บททักตอนตื่น)
 RiderQuestData.Q1OpeningLines = table.freeze({
+	table.freeze({
+		id = "RIDER_Q1_MINT_AWAKE",
+		speaker = "มิ้นท์",
+		text = "พี่{playerName} ตื่นแล้วหรอ!",
+		callName = true,
+		shotIndex = 2,
+		duration = 2.6,
+	}),
 	table.freeze({
 		id = "RIDER_Q1_MINT_WAKE",
 		speaker = "มิ้นท์",
-		text = "พี่{playerName}! วันนี้กลับมากินข้าวเย็นด้วยกันนะ หนูทำการบ้านเสร็จแล้วจะวาดรูปให้ดู",
-		callName = true,
-		shotIndex = 1,
+		text = "วันนี้กลับมากินข้าวเย็นด้วยกันนะ หนูทำการบ้านเสร็จแล้วจะวาดรูปให้ดู",
+		callName = false,
+		shotIndex = 2,
 		duration = 4.2,
 	}),
 	table.freeze({
@@ -56,7 +64,7 @@ RiderQuestData.Q1OpeningLines = table.freeze({
 		text = "ได้เลย รอพี่นะ",
 		callName = false,
 		shotIndex = 2,
-		duration = 2.2,
+		duration = 2.4,
 	}),
 	table.freeze({
 		id = "RIDER_Q1_MINT_MASK",
@@ -64,7 +72,7 @@ RiderQuestData.Q1OpeningLines = table.freeze({
 		text = "ใส่หน้ากากด้วยนะ ฝุ่นวันนี้ดูแปลกๆ",
 		callName = false,
 		shotIndex = 2,
-		duration = 3.0,
+		duration = 3.2,
 	}),
 	table.freeze({
 		id = "RIDER_Q1_JOKE_GREET",
@@ -172,6 +180,7 @@ RiderQuestData.Q1Orders = table.freeze({
 RiderQuestData.UiText = table.freeze({
 	Quest1Title = "เควส 1: รอบเช้า (2026)",
 	SkipCutscene = "ข้ามคัตซีน ›",
+	NextCutscene = "ต่อไป ›",
 	CutsceneHint = "ปี 2026 · ห้องเช่าหลังตลาดเช้า",
 	PhasePickupFormat = "ไปรับของ: %s",
 	PhaseDropFormat = "นำไปส่ง: %s",

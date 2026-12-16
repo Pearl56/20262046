@@ -96,4 +96,21 @@ return function(test: TestFn)
 		local hazards = Workspace:FindFirstChild("Hazards")
 		assert(hazards and hazards:FindFirstChild("LowObstacles") ~= nil, "LowObstacles missing")
 	end)
+
+	test("StoryCharacterCatalog and all 7 R15 story characters exist in ReplicatedStorage.StoryCharacters", function()
+		local catalog = require(ReplicatedStorage.Shared.StoryCharacterCatalog)
+		assert(#catalog.Order == 7, "Expected 7 story characters in StoryCharacterCatalog.Order")
+
+		local folder = ReplicatedStorage:FindFirstChild("StoryCharacters")
+		assert(folder ~= nil, "ReplicatedStorage.StoryCharacters folder missing")
+
+		for _, charId in ipairs(catalog.Order) do
+			local profile = catalog.Profiles[charId]
+			assert(profile ~= nil and profile.nameTh ~= "", "Missing profile for " .. charId)
+			local npc = folder:FindFirstChild(charId)
+			assert(npc and npc:IsA("Model"), "Missing R15 model: " .. charId)
+			local hum = npc:FindFirstChildOfClass("Humanoid")
+			assert(hum and hum.RigType == Enum.HumanoidRigType.R15, charId .. " must be an R15 Humanoid")
+		end
+	end)
 end

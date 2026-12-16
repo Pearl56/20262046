@@ -410,6 +410,30 @@ function RoleService.GetHistory(player: PlayerRef): { RolePair }
 	return copy
 end
 
+-- ล้างสถานะบทบาทและกลับ Stage Lobby เมื่อการย้ายข้ามแมพล้มเหลว (คงสิทธิ์ clientReady ไว้ให้เริ่มใหม่ได้ทันที)
+function RoleService.ResetToLobby(player: PlayerRef): boolean
+	if not isValidPlayerRef(player) then
+		return false
+	end
+	local session = sessions[player]
+	if not session then
+		return false
+	end
+
+	session.stage = "Lobby"
+	session.province = nil
+	session.job = nil
+	session.lockedRole = nil
+	session.rerollsLeft = Constants.MAX_REROLLS
+	session.history = {}
+
+	syncAttribute(player, "Province", nil)
+	syncAttribute(player, "Job", nil)
+	syncAttribute(player, "CardId", nil)
+	syncAttribute(player, "Stage", "Lobby")
+	return true
+end
+
 function RoleService.Cleanup(player: PlayerRef)
 	sessions[player] = nil
 end

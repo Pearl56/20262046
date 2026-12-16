@@ -46,10 +46,10 @@
 | 1.1 | GameData | Shared | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 0.1, 0.4 | ผ่านและ merge เข้า main แล้ว |
 | 1.2 | PlayerStateService | Game | เครื่อง 1 | ผ่าน | shared-0.1-1.1 | 1.1 | ผ่านการตรวจแล้ว |
 | 1.3 | RoleService | Lobby | เครื่อง 2 | ผ่าน | lobby-1.3 | 1.1 | ผ่านและ merge เข้า main แล้ว |
-| 1.4 | UI เปิดไพ่ (เลือกเปิด 1 ใน 3) + ห้องล็อบบี้ 1st-Person | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.4 | 1.3 | สร้างห้องทำงานล็อบบี้ 1st-person + LobbyController (ClientReady/StartRequest/Notebook) + RoleController Modal, 32/32 ผ่าน |
-| 1.6 | CardService และหน้าเลือกการ์ด | Lobby | | ยังไม่เริ่ม | | 1.3 | ปลดล็อกแล้วหลัง 1.3 ผ่าน |
-| 1.7 | ย้ายข้ามแมพ (StartWorld + GameEntryService) | Lobby+Game | | ถูกบล็อก | | 1.2, 1.6 | ทำโดยคนเดียว หลังสองฝั่งเสร็จ |
-| 1.5 | HUD พื้นฐาน | Game | | ถูกบล็อก | | 1.2, 1.7 | |
+| 1.4 | ห้องล็อบบี้ 1st-Person + สมุดบันทึก 3×4 + สุ่มสแตมป์ 1 ใน 3 | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.4 | 1.3 | กล้อง 4 มุม + แอนิเมชันกางสมุดช้าๆ (โปรไฟล์/เหรียญตรา/ตาราง 3×4 ปุ่ม +) + สุ่มสแตมป์ 1 ใน 3 พร้อมปุ่ม X, 32/32 ผ่าน |
+| 1.6 | CardService และหน้าเลือกการ์ด | Lobby | เครื่อง 2 | รอตรวจ | lobby-1.6 | 1.3 | CardService + CardController (สแตมป์ตัวละคร 3 ดวง + ป้ายน้ำเสียงไทย + ปุ่มเริ่มเกม + จอ Teleporting) + 05_CardServiceTest, 38/38 ผ่าน |
+| 1.7 | ย้ายข้ามแมพ (StartWorld + GameEntryService) | Lobby+Game | เครื่อง 1+2 | รอตรวจ | teleport-1.7 | 1.2, 1.6 | StartWorld (Lobby 136461124024021) + GameEntryService (Game 78305770491279), Lobby 44/44 + Game 28/28 ผ่าน, รอ Publish ทดสอบวาร์ปจริง |
+| 1.5 | HUD พื้นฐาน | Game | | ยังไม่เริ่ม | | 1.2, 1.7 | ปลดล็อกเมื่อ 1.7 ผ่าน |
 
 **จุดนัดรวม:** แยกงานได้เมื่อ 1.1 สถานะเป็น `ผ่าน` และ merge เข้า `main` แล้ว
 
@@ -93,8 +93,8 @@
 
 (สิ่งที่ยังแก้ไม่ได้หรือไม่แน่ใจ เขียนให้พอที่อีกคนอ่านแล้วช่วยต่อได้)
 
-- `game/Server/Main.server.luau` (และ `ServerScriptService.Main` ใน Studio) ยัง `require` `RoleService` และ `CardService` รวมอยู่ในฝั่ง `game/` (พร้อมคอมเมนต์เดิมว่า `RoleService` ต้องใช้ `PlayerStateService`) ควรแยก `Main` ของ Lobby กับ Game เมื่อแยก Place หรือให้เจ้าของ `game/` ปรับ
-- Place ใน Roblox Studio (`2026-2046`, PlaceId `136461124024021`) ยังเป็น Place เดียวรวมโค้ด Lobby และ Game ยังไม่ได้สร้าง/แยก Place ที่ 2 ใน Experience
+- การย้ายผู้เล่นข้าม Place ด้วย `TeleportService` ทดสอบใน Studio ไม่ได้ ต้องให้เจ้าของโปรเจกต์กด Publish ทั้ง 2 Place (`136461124024021` และ `78305770491279`) แล้วเข้าเล่นผ่าน Roblox Client เพื่อทดสอบการวาร์ปจริง
+- โฟลเดอร์ `ReplicatedStorage.Shared` ใน 2 Place ยังซิงก์ด้วยโค้ดชุดเดียวกันจาก `shared/` (ยังไม่ได้แปลงเป็น Roblox Package Link — สามารถทำเพิ่มภายหลังได้)
 
 ---
 
@@ -102,6 +102,12 @@
 
 รูปแบบ: `วันที่ เวลา · ชื่อ · ข้อ · ทำอะไรไปแล้ว · ที่ค้าง`
 
+- `2026-12-13 16:30 · Antigravity (เครื่อง 1+2) · 1.7 · ตั้งค่า LOBBY_PLACE_ID=136461124024021 และ GAME_PLACE_ID=78305770491279 ใน Constants, สร้าง TeleportService_Start (StartWorld + ReserveServer + TeleportAsync + retry + rollback กลับ Lobby + TeleportFailed toast) และแยก lobby/Server/Main ฝั่ง Lobby, สร้าง GameEntryService + DebugEntryConfig + game/Server/Main + ClientMain ปิด Health bar + Workspace.Zones.Bangkok.Spawn_Bangkok ฝั่งผังเมืองกรุงเทพฯ, เพิ่มเทสต์ 06_TeleportStartTest และ 06_GameEntryTest (Lobby 44/44 ผ่าน, Game 28/28 ผ่าน ไม่มี error), บันทึก Studio ทั้ง 2 Place และเขียนรายงาน docs/reports/1.7.md บน branch teleport-1.7 · รอตรวจ, Publish ทั้ง 2 Place ทดสอบวาร์ปจริง แล้วต่อข้อ 1.5 (HUD)`
+
+- `2026-12-13 16:15 · Antigravity (เครื่อง 2) · 1.6 · พัฒนา CardService (สลับลำดับการ์ด 3 ใบด้วยฟังก์ชันล้วน, ตรวจ CardPick ฝั่งเซิร์ฟเวอร์ + debounce + กันเลือกซ้ำ, ล็อก CardId, เปลี่ยน Stage เป็น Teleporting และส่งต่อ StartWorld), สร้าง CardController UI สแตมป์ตัวละคร 3 ดวงพร้อมป้ายน้ำเสียงภาษาไทยจาก GameData.VoiceLabels และปุ่มเริ่มเกม + หน้าจอ Teleporting, เพิ่มเทสต์ 05_CardServiceTest (38/38 ผ่าน ไม่มี error), บันทึก Studio และเขียนรายงาน docs/reports/1.6.md บน branch lobby-1.6 · รอตรวจและเริ่มข้อ 1.7 (เชื่อม StartWorld ย้ายไปแผนผังเมืองกรุงเทพฯ + GameEntryService)`
+
+- `2026-12-13 15:32 · Antigravity (เครื่อง 2) · 1.4 · เพิ่มหน้า 2 ในสมุดบันทึกพร้อมแอนิเมชันพลิกหน้ากระดาษ แสดงสแตมป์ที่ยังไม่ได้ครอบครองแบ่งหมวดอัตโนมัติตามลำดับ จังหวัดที่เปิดใช้งาน (กรุงเทพฯ) -> อาชีพ (ไรเดอร์/นักข่าว/นักอนุรักษ์) -> ชีวิตตัวละคร (3 ดวงต่ออาชีพ รวม 9 ดวง) + จังหวัดเร็วๆ นี้ + ฟังก์ชันล้วน BuildUnownedCatalog() และเทสต์ใน 04_RoleUiTest (32/32 ผ่าน ไม่มี error, บันทึก Studio v24) บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
+- `2026-12-13 15:16 · Antigravity (เครื่อง 2) · 1.4 · เพิ่ม NotebookController แอนิเมชันกางสมุดช้าๆ (หน้าซ้าย: โปรไฟล์ผู้เล่น+อวาตาร์+6 ช่องเหรียญตรา, หน้าขวา: ตารางสแตมป์ 3×4 ช่องแรกมีปุ่ม + เริ่มเกม + ปุ่ม X ปิดสมุด), ปรับ RoleController จากไพ่เป็นสแตมป์ 1 ใน 3 ดวงพร้อมปุ่มกากบาท X ออก (กลับไปสมุดโดยคงผลสุ่มเดิมกันรีสุ่มฟรี), อัปเดตข้อความภาษาไทยใน GameData.UiText, ซิงก์ Studio (v22) และทดสอบครบทุกขั้นตอนใน Play Mode (32/32 ผ่าน ไม่มี error) บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
 - `2026-12-13 14:58 · Antigravity (เครื่อง 2) · 1.4 · อัปเกรดห้องทำงานล็อบบี้เป็นกล้อง Scriptable 4 มุมมองพร้อมแอนิเมชันแพน/ก้ม (Center/Desk/Left/Right) + ลูกศรจางๆ ซ้าย/ขวา/ล่าง/บน + Parallax เบาๆ + ไฮไลต์และคลิกวัตถุบนโต๊ะ (ก้มมองโต๊ะก่อนแล้วคลิกสมุดบันทึกซูมเข้าเปิดไพ่ 1 ใน 3, โคมไฟเปิด/ปิดได้) + ตกแต่งโต๊ะ/แผนผัง 4 จังหวัด/ชั้นสะสม/หน้าต่างเมือง และทดสอบครบทุกมุมใน Play Mode (32/32 ผ่าน ไม่มี error) บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
 - `2026-12-13 14:28 · Antigravity (เครื่อง 2) · 1.4 · อัปเดต 0.1-1.3 เป็นผ่านตามเจ้าของโปรเจกต์, เพิ่มผังห้องทำงานล็อบบี้ 1st-person ลงใน SPEC_PHASE_0_1.md, สร้างห้องทำงาน Workspace.Lobby (Desk/Notebook ProximityPrompt/CityWindow/MissionBoard/CollectionShelf/LobbySeat), สร้าง LobbyController เชื่อม ClientReady/StartRequest/LockFirstPerson, ปรับ RoleController ให้ Modal=true ปลดล็อกเมาส์เปิดไพ่ 1 ใน 3, เพิ่มเทสต์ใน 04_RoleUiTest (32/32 ผ่าน ไม่มี error), บันทึก Studio และเขียนรายงานที่ docs/reports/1.4.md บน branch lobby-1.4 · รอตรวจและ merge เข้า main แล้วต่อข้อ 1.6`
 - `2026-12-13 14:15 · Antigravity (เครื่อง 2) · 1.3 · ปรับ RoleService และ 03_RoleServiceTest ตามสเปกฉบับ 2 (Lobby Stage, ClientReady, StartRequest, pure RollPair, เก็บประวัติคู่ทั้งหมด, ลบ PlayerStateService ออก, ไม่อ่าน Stage จาก Attribute, ตรวจ extra args + debounce ต่อผู้เล่น), ซิงก์ Studio และรัน TestRunner ผ่าน 31/31 ไม่มี error, เขียนรายงานที่ docs/reports/1.3.md บน branch lobby-1.3 · รอตรวจและ merge เข้า main (UI เดิมข้อ 1.4 รอปรับส่ง ClientReady/StartRequest)`

@@ -57,8 +57,41 @@ export type RoleUiText = {
 	RerollButtonFormat: string,
 }
 
+export type NotebookUiText = {
+	ProfileTitle: string,
+	ProfileSubtitle: string,
+	MedalsHeader: string,
+	StampsHeader: string,
+	StartSlotHint: string,
+	ResumeSlotHint: string,
+	EmptySlotText: string,
+	CatalogTitle: string,
+	CatalogProgressFormat: string,
+	UnownedBadge: string,
+	NextPageButton: string,
+	PrevPageButton: string,
+	UpcomingProvincesHeader: string,
+	PageIndicatorFormat: string,
+}
+
+export type CardUiText = {
+	Title: string,
+	SubtitleFormat: string,
+	TraitLabel: string,
+	VoiceLabel: string,
+	SelectedBadge: string,
+	SelectHint: string,
+	StartDisabledButton: string,
+	StartAsButtonFormat: string,
+	TeleportingTitle: string,
+	TeleportingSubtitle: string,
+	TeleportFailedMessage: string,
+}
+
 export type UiTextData = {
 	Role: RoleUiText,
+	Notebook: NotebookUiText,
+	Card: CardUiText,
 }
 
 local VALID_ENDINGS: { [string]: boolean } = table.freeze({
@@ -220,18 +253,59 @@ local Cards: { [string]: CardData } = {
 
 local UiText: UiTextData = table.freeze({
 	Role = table.freeze({
-		TitlePickCard = "เลือกเปิดไพ่ชีวิต 1 ใน 3 ใบ",
-		SubtitlePickCard = "แตะไพ่ 1 ใบเพื่อเปิดดูจังหวัดและอาชีพของคุณ",
-		TitleResult = "คุณคือ...",
-		CardNumberFormat = "ใบที่ %d",
+		TitlePickCard = "เลือกเปิดสแตมป์ชีวิต 1 ใน 3 ดวง",
+		SubtitlePickCard = "แตะสแตมป์ 1 ดวงเพื่อเปิดดูจังหวัดและอาชีพสำหรับแปะลงสมุด",
+		TitleResult = "สแตมป์ชีวิตของคุณคือ...",
+		CardNumberFormat = "ดวงที่ %d",
 		CardBackHint = "แตะเพื่อเปิด",
-		CardChosenBadge = "ใบที่เลือก",
+		CardChosenBadge = "สแตมป์ที่เลือก",
 		ProvinceLabel = "จังหวัด",
 		JobLabel = "อาชีพ",
 		ProblemsHeader = "ปัญหาหลักของจังหวัด",
 		StartButton = "เริ่ม",
 		RerollButtonFormat = "สุ่มใหม่ (เหลือ %d)",
 	}),
+	Notebook = table.freeze({
+		ProfileTitle = "โปรไฟล์ผู้เล่น",
+		ProfileSubtitle = "บันทึกชีวิตคนไทย 2026–2046",
+		MedalsHeader = "เหรียญตราสะสม",
+		StampsHeader = "สมุดสะสมสแตมป์ (3×4)",
+		StartSlotHint = "เริ่มเกม",
+		ResumeSlotHint = "เปิดผลสุ่ม",
+		EmptySlotText = "ว่าง",
+		CatalogTitle = "สแตมป์ที่ยังไม่ได้ครอบครอง",
+		CatalogProgressFormat = "สะสมแล้ว %d / %d ดวง",
+		UnownedBadge = "ยังไม่ครอบครอง",
+		NextPageButton = "ดูสแตมป์ทั้งหมด ›",
+		PrevPageButton = "‹ หน้าหลัก",
+		UpcomingProvincesHeader = "จังหวัดที่จะเปิดเร็วๆ นี้",
+		PageIndicatorFormat = "หน้า %d / %d",
+	}),
+	Card = table.freeze({
+		Title = "เลือกสแตมป์ตัวละครของคุณ",
+		SubtitleFormat = "อาชีพ%s · จังหวัด%s — เลือกตัวละคร 1 ใน 3 เพื่อเริ่มเรื่องราว",
+		TraitLabel = "นิสัย",
+		VoiceLabel = "น้ำเสียง",
+		SelectedBadge = "เลือกแล้ว",
+		SelectHint = "แตะเพื่อเลือก",
+		StartDisabledButton = "เลือกตัวละครก่อนเริ่มเกม",
+		StartAsButtonFormat = "เริ่มเกมในฐานะ %s",
+		TeleportingTitle = "กำลังสร้างโลกของคุณ...",
+		TeleportingSubtitle = "กรุณารอสักครู่ ระบบกำลังเตรียมเมืองและเรื่องราวของคุณ",
+		TeleportFailedMessage = "ไม่สามารถย้ายเข้าสู่โลกได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง",
+	}),
+})
+
+-- ป้ายน้ำเสียงภาษาไทยที่อ่านง่ายสำหรับแสดงบนสแตมป์ตัวละคร
+local VoiceLabels: { [string]: string } = table.freeze({
+	male_20s_playful = "เสียงชายวัยยี่สิบ ขี้เล่น",
+	female_20s_calm = "เสียงหญิงวัยยี่สิบ สุขุมใจเย็น",
+	neutral_alert = "เสียงกลาง กระฉับกระเฉง ตื่นตัว",
+	male_30s_firm = "เสียงชายวัยสามสิบ หนักแน่น",
+	female_30s_soft = "เสียงหญิงวัยสามสิบ นุ่มนวล",
+	neutral_relaxed = "เสียงกลาง สบายๆ เป็นกันเอง",
+	male_20s_loud = "เสียงชายวัยยี่สิบ ดังฟังชัด ลุยๆ",
+	neutral_cheerful = "เสียงกลาง สดใส ร่าเริง",
 })
 
 for _, province in pairs(Provinces) do
@@ -257,6 +331,7 @@ GameData.Provinces = Provinces
 GameData.Jobs = Jobs
 GameData.Cards = Cards
 GameData.UiText = UiText
+GameData.VoiceLabels = VoiceLabels
 GameData.TELEPORT_DATA_VERSION = Constants.TELEPORT_DATA_VERSION
 
 local function isEnabledProvince(provinceId: string): boolean

@@ -11,6 +11,12 @@ local Workspace = game:GetService("Workspace")
 export type CameraView = "Center" | "Desk" | "Left" | "Right"
 export type NavDirection = "Left" | "Right" | "Down" | "Up"
 
+export type LobbyCallbacks = {
+	onNotebookOpenRequested: (() -> ())?,
+	onPhoneOpenRequested: (() -> ())?,
+	isModalUiOpen: (() -> boolean)?,
+}
+
 type ViewPose = {
 	cframe: CFrame,
 	fov: number,
@@ -70,6 +76,10 @@ LobbyController.VIEWS = VIEWS
 
 local started = false
 local clientReadySent = false
+local callbacksRef: LobbyCallbacks = {}
+local returnToDeskFn: (() -> ())? = nil
+local refreshNavFn: (() -> ())? = nil
+local fireStartRequestFn: (() -> ())? = nil
 
 -- ฟังก์ชันล้วนคำนวณมุมมองถัดไปเมื่อกดลูกศร (ใช้ทดสอบได้โดยไม่ใช้ Player จริง)
 function LobbyController.GetNextView(currentView: CameraView, direction: NavDirection): CameraView?
@@ -213,36 +223,58 @@ local function createArrowButton(
 	return widget
 end
 
-local function buildCameraPoses(origin: Vector3): { [CameraView]: ViewPose }
+local function buildCameraPoses(origin: Vector3, roomCenterZ: number): { [CameraView]: ViewPose }
 	return {
 		Center = {
-			-- มุมมองเริ่มต้น: นั่งหน้าโต๊ะทำงาน เห็นสมุดบันทึก โคมไฟ และหน้าต่างเมืองเต็มตา
-			cframe = CFrame.lookAt(origin + Vector3.new(0, 5.4, 4.35), origin + Vector3.new(0, 4.55, -10)),
-			fov = 62,
+			-- มุมมองเริ่มต้น: นั่งโต๊ะทำงานชิดหน้าต่างห้องเช่าชั้น 2 เห็นสมุดบันทึก นาฬิกา โคมไฟ และวิวเมืองกรุงเทพฯ ด้านนอก
+			cframe = CFrame.lookAt(origin + Vector3.new(0, 5.45, 4.1), origin + Vector3.new(0, 4.25, -18)),
+			fov = 64,
 		},
 		Desk = {
-			-- ก้มมองของบนโต๊ะทำงานครบทั้งโต๊ะ (แก้วกาแฟ สมุดบันทึก ปากกา โคมไฟ) ก่อนเลือกกดเปิด
+			-- ก้มมองของบนโต๊ะทำงานครบทั้งโต๊ะ (นาฬิกา แก้วกาแฟ สมุดบันทึก ปากกา โคมไฟ) ก่อนเลือกกดเปิด
 			cframe = CFrame.lookAt(origin + Vector3.new(0, 6.75, 2.75), origin + Vector3.new(0, 3.35, -0.35)),
 			fov = 60,
 		},
 		Left = {
 			-- หันซ้ายมองแผนผังภารกิจ (ปักหมุด 4 จังหวัด)
-			cframe = CFrame.lookAt(origin + Vector3.new(-3.2, 5.45, 0.2), origin + Vector3.new(-11.3, 5.35, 0)),
+			cframe = CFrame.lookAt(Vector3.new(-3.0, origin.Y + 5.45, roomCenterZ + 0.2), Vector3.new(-11.3, origin.Y + 5.35, roomCenterZ)),
 			fov = 56,
 		},
 		Right = {
 			-- หันขวามองชั้นสะสม (ตราประทับ การ์ด)
-			cframe = CFrame.lookAt(origin + Vector3.new(3.2, 5.05, 0.2), origin + Vector3.new(11.3, 4.85, 0)),
+			cframe = CFrame.lookAt(Vector3.new(3.0, origin.Y + 5.05, roomCenterZ + 0.2), Vector3.new(11.3, origin.Y + 4.85, roomCenterZ)),
 			fov = 56,
 		},
 	}
 end
 
-function LobbyController.Start()
+function LobbyController.ReturnToDesk()
+	if returnToDeskFn then
+		returnToDeskFn()
+	end
+end
+
+function LobbyController.RefreshNavigation()
+	if refreshNavFn then
+		refreshNavFn()
+	end
+end
+
+function LobbyController.RequestStartGame()
+	if fireStartRequestFn then
+		fireStartRequestFn()
+	end
+end
+
+function LobbyController.Start(callbacks: LobbyCallbacks?)
 	if started then
+		if callbacks then
+			callbacksRef = callbacks
+		end
 		return
 	end
 	started = true
+	callbacksRef = callbacks or {}
 
 	local localPlayer = Players.LocalPlayer
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
@@ -258,16 +290,84 @@ function LobbyController.Start()
 	local collectionShelf = if lobbyFolder then lobbyFolder:FindFirstChild("CollectionShelf") else nil
 	local startPrompt = if notebook then notebook:WaitForChild("StartPrompt", 10) else nil
 
-	-- คำนวณจุดศูนย์กลางห้องทำงานอ้างอิงจากโต๊ะทำงาน (หรือค่าเริ่มต้น)
-	local origin = Vector3.new(0, 0, -40)
+	-- คำนวณจุดศูนย์กลางโต๊ะทำงานและจุดศูนย์กลางห้อง (สำหรับหันซ้าย/ขวาไปบอร์ดและชั้นสะสม)
+	local origin = Vector3.new(0, 0, -47)
+	local roomCenterZ = -40
 	if deskModel then
 		local deskTop = deskModel:FindFirstChild("DeskTop")
 		if deskTop and deskTop:IsA("BasePart") then
 			origin = Vector3.new(deskTop.Position.X, deskTop.Position.Y - 3.1, deskTop.Position.Z + 0.5)
 		end
 	end
+	if missionBoard then
+		local boardFrame = missionBoard:FindFirstChild("BoardFrame")
+		if boardFrame and boardFrame:IsA("BasePart") then
+			roomCenterZ = boardFrame.Position.Z
+		end
+	end
 
-	local poses = buildCameraPoses(origin)
+	local poses = buildCameraPoses(origin, roomCenterZ)
+
+	-- เตรียมนาฬิกาตั้งโต๊ะ โทรศัพท์บนโต๊ะ และรายการรถวิ่งผ่านนอกหน้าต่างเมือง
+	local clockTimeLabel: TextLabel? = nil
+	local phoneMiniTimeLabel: TextLabel? = nil
+	local deskPhone = if deskModel then deskModel:FindFirstChild("DeskPhone") else nil
+	if deskModel then
+		local deskClock = deskModel:FindFirstChild("DeskClock")
+		local clockFace = if deskClock then deskClock:FindFirstChild("ClockFace") else nil
+		local clockGui = if clockFace then clockFace:FindFirstChild("ClockDisplayGui") else nil
+		if clockGui then
+			local found = clockGui:FindFirstChild("TimeLabel", true)
+			if found and found:IsA("TextLabel") then
+				clockTimeLabel = found
+			end
+		end
+	end
+	if deskPhone then
+		local foundMini = deskPhone:FindFirstChild("MiniTime", true)
+		if foundMini and foundMini:IsA("TextLabel") then
+			phoneMiniTimeLabel = foundMini
+		end
+	end
+
+	type TrafficEntry = {
+		model: Model,
+		x: number,
+		y: number,
+		z: number,
+		dir: number,
+		speed: number,
+		minX: number,
+		maxX: number,
+		rotY: number,
+	}
+	local trafficList: { TrafficEntry } = {}
+	local cityWindow = if lobbyFolder then lobbyFolder:FindFirstChild("CityWindow") else nil
+	local trafficFolder = if cityWindow then cityWindow:FindFirstChild("CityTraffic") else nil
+	if trafficFolder then
+		for _, child in ipairs(trafficFolder:GetChildren()) do
+			if child:IsA("Model") then
+				local piv = child:GetPivot()
+				local dirAttr = child:GetAttribute("Direction")
+				local speedAttr = child:GetAttribute("Speed")
+				local minAttr = child:GetAttribute("MinX")
+				local maxAttr = child:GetAttribute("MaxX")
+				local dir = if type(dirAttr) == "number" then dirAttr else 1
+				table.insert(trafficList, {
+					model = child,
+					x = piv.Position.X,
+					y = piv.Position.Y,
+					z = piv.Position.Z,
+					dir = dir,
+					speed = if type(speedAttr) == "number" then speedAttr else 14,
+					minX = if type(minAttr) == "number" then minAttr else -82,
+					maxX = if type(maxAttr) == "number" then maxAttr else 82,
+					rotY = if dir >= 0 then 0 else math.pi,
+				})
+			end
+		end
+	end
+	local lastClockSecond = -1
 	local currentView: CameraView = "Center"
 	local isTransitioning = false
 	local transitionToken = 0
@@ -296,7 +396,29 @@ function LobbyController.Start()
 	hoverHighlight.Parent = Workspace
 
 	local notebookBaseCFrame: CFrame? = if notebook and notebook:IsA("BasePart") then notebook.CFrame else nil
+	local frontCoverModel = if notebook then notebook:FindFirstChild("FrontCoverModel") else nil
+	local coverClosedPivot: CFrame? = if frontCoverModel and frontCoverModel:IsA("Model") then frontCoverModel:GetPivot() else nil
+	local coverAngleValue = Instance.new("NumberValue")
+	coverAngleValue.Value = 0
+	local activeCoverTween: Tween? = nil
+	local isNotebookCoverOpen = false
 	local hoveredObject: Instance? = nil
+
+	local function tweenCoverAngle(targetDeg: number, duration: number, style: Enum.EasingStyle?, direction: Enum.EasingDirection?)
+		if not (frontCoverModel and frontCoverModel:IsA("Model") and coverClosedPivot) then
+			return
+		end
+		if activeCoverTween then
+			activeCoverTween:Cancel()
+		end
+		local info = TweenInfo.new(
+			duration,
+			style or Enum.EasingStyle.Sine,
+			direction or Enum.EasingDirection.InOut
+		)
+		activeCoverTween = TweenService:Create(coverAngleValue, info, { Value = targetDeg })
+		;(activeCoverTween :: Tween):Play()
+	end
 
 	-- สถานะโคมไฟตั้งโต๊ะ (คลิกเปิด/ปิดไฟได้ตอนก้มมองโต๊ะ)
 	local lampHead = if deskModel then deskModel:FindFirstChild("DeskLampHead") else nil
@@ -365,18 +487,25 @@ function LobbyController.Start()
 		hoveredObject = nil
 		hoverHighlight.Adornee = nil
 		hoverHighlight.Enabled = false
-		if notebook and notebook:IsA("BasePart") and notebookBaseCFrame then
-			TweenService:Create(
-				notebook,
-				TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ CFrame = notebookBaseCFrame }
-			):Play()
+		if not isNotebookCoverOpen then
+			tweenCoverAngle(0, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		end
 	end
 
-	local function refreshArrowVisibility()
+	local function canExploreRoom(): boolean
 		local stage = localPlayer:GetAttribute("Stage")
-		local canNavigate = (stage == nil or stage == "Lobby")
+		local stageAllows = (stage == nil or stage == "Lobby" or stage == "Rolling")
+		if not stageAllows then
+			return false
+		end
+		if callbacksRef.isModalUiOpen and callbacksRef.isModalUiOpen() then
+			return false
+		end
+		return true
+	end
+
+	local function refreshArrowVisibility()
+		local canNavigate = canExploreRoom()
 		navGui.Enabled = canNavigate
 		if not canNavigate then
 			clearHover()
@@ -388,6 +517,7 @@ function LobbyController.Start()
 			widget.button.Visible = hasTarget
 		end
 	end
+	refreshNavFn = refreshArrowVisibility
 
 	local function transitionToView(targetView: CameraView, durationOverride: number?)
 		local pose = poses[targetView]
@@ -426,8 +556,7 @@ function LobbyController.Start()
 	end
 
 	local function navigate(direction: NavDirection)
-		local stage = localPlayer:GetAttribute("Stage")
-		if stage ~= nil and stage ~= "Lobby" then
+		if not canExploreRoom() then
 			return
 		end
 		local nextView = LobbyController.GetNextView(currentView, direction)
@@ -436,13 +565,13 @@ function LobbyController.Start()
 		end
 	end
 
-	for direction, widget in pairs(arrows) do
-		widget.button.Activated:Connect(function()
-			navigate(direction)
-		end)
+	returnToDeskFn = function()
+		isNotebookCoverOpen = false
+		tweenCoverAngle(0, 0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut)
+		transitionToView("Desk", 0.42)
 	end
 
-	local function triggerNotebookStart()
+	fireStartRequestFn = function()
 		local now = os.clock()
 		if (now - lastStartRequestAt) < START_REQUEST_DEBOUNCE then
 			return
@@ -451,13 +580,28 @@ function LobbyController.Start()
 			return
 		end
 		lastStartRequestAt = now
-		clearHover()
+		startRequestRemote:FireServer()
+	end
 
-		-- แอนิเมชันซูมเข้าสมุดบันทึกสั้นๆ ก่อนเปิดหน้าเปิดไพ่ 1 ใน 3
+	for direction, widget in pairs(arrows) do
+		widget.button.Activated:Connect(function()
+			navigate(direction)
+		end)
+	end
+
+	local function triggerNotebookOpen()
+		if not canExploreRoom() then
+			return
+		end
+		isNotebookCoverOpen = true
+		clearHover()
+		navGui.Enabled = false
+
+		-- ซูมกล้องเข้าหาสมุดบันทึกพร้อมเปิดปกหน้า 3 มิติช้าๆ อย่างสมจริง ก่อนกางหน้าสมุด UI
 		if notebook and notebook:IsA("BasePart") then
 			local focusCFrame = CFrame.lookAt(
-				notebook.Position + Vector3.new(0, 2.2, 1.4),
-				notebook.Position
+				notebook.Position + Vector3.new(-0.32, 2.55, 1.18),
+				notebook.Position + Vector3.new(-0.22, 0.08, 0)
 			)
 			if activeCFrameTween then
 				activeCFrameTween:Cancel()
@@ -465,17 +609,21 @@ function LobbyController.Start()
 			if activeFovTween then
 				activeFovTween:Cancel()
 			end
-			local info = TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+			local info = TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 			activeCFrameTween = TweenService:Create(camCFrameValue, info, { Value = focusCFrame })
 			activeFovTween = TweenService:Create(camFovValue, info, { Value = 44 })
 			;(activeCFrameTween :: Tween):Play()
 			;(activeFovTween :: Tween):Play()
 		end
 
+		tweenCoverAngle(158, 0.56, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+
 		task.spawn(function()
-			task.wait(0.2)
-			if localPlayer:GetAttribute("Stage") == "Lobby" then
-				startRequestRemote:FireServer()
+			task.wait(0.42)
+			if callbacksRef.onNotebookOpenRequested then
+				callbacksRef.onNotebookOpenRequested()
+			else
+				LobbyController.RequestStartGame()
 			end
 		end)
 	end
@@ -506,9 +654,16 @@ function LobbyController.Start()
 		if not hitPart then
 			return nil, nil
 		end
+		local activePhone = deskPhone or (if deskModel then deskModel:FindFirstChild("DeskPhone") else nil)
+		if activePhone then
+			deskPhone = activePhone
+		end
 		if currentView == "Desk" then
 			if notebook and (hitPart == notebook or hitPart:IsDescendantOf(notebook)) then
 				return notebook, "Notebook"
+			end
+			if activePhone and (hitPart == activePhone or hitPart:IsDescendantOf(activePhone)) then
+				return activePhone, "DeskPhone"
 			end
 			if (lampHead and hitPart == lampHead) or (lampStand and hitPart == lampStand) then
 				return lampHead, "DeskLamp"
@@ -516,6 +671,9 @@ function LobbyController.Start()
 		elseif currentView == "Center" then
 			if notebook and (hitPart == notebook or hitPart:IsDescendantOf(notebook)) then
 				return notebook, "NotebookFromCenter"
+			end
+			if activePhone and (hitPart == activePhone or hitPart:IsDescendantOf(activePhone)) then
+				return activePhone, "DeskPhone"
 			end
 		elseif currentView == "Left" then
 			if missionBoard and hitPart:IsDescendantOf(missionBoard) and string.sub(hitPart.Name, 1, 13) == "ProvinceNote_" then
@@ -584,10 +742,46 @@ function LobbyController.Start()
 			setCharacterHiddenLocally(localPlayer.Character, true)
 		end
 
-		-- Parallax นุ่มนวลตามตำแหน่งเมาส์เฉพาะตอนอยู่ Stage Lobby และไม่ได้กำลังเลื่อนกล้อง
+		-- อัปเดตมุมเปิดปกหน้า 3 มิติของสมุดบันทึกตามค่า coverAngleValue อย่างนุ่มนวล
+		if frontCoverModel and frontCoverModel:IsA("Model") and coverClosedPivot then
+			frontCoverModel:PivotTo(coverClosedPivot * CFrame.Angles(0, 0, math.rad(coverAngleValue.Value)))
+		end
+
+		-- อัปเดตเวลานาฬิกาดิจิทัลและจอโทรศัพท์บนโต๊ะทุกวินาที (เวลาจริงของเครื่องผู้เล่น)
+		if clockTimeLabel or phoneMiniTimeLabel then
+			local nowTable = os.date("*t")
+			if nowTable and nowTable.sec ~= lastClockSecond then
+				lastClockSecond = nowTable.sec
+				local colon = if (nowTable.sec % 2 == 0) then ":" else " "
+				if clockTimeLabel then
+					clockTimeLabel.Text = string.format("%02d%s%02d", nowTable.hour, colon, nowTable.min)
+				end
+				if phoneMiniTimeLabel then
+					phoneMiniTimeLabel.Text = string.format("%02d:%02d", nowTable.hour, nowTable.min)
+				end
+			end
+		end
+
+		-- ขับเคลื่อนรถบนถนนนอกหน้าต่างเมืองอย่างนุ่มนวล
+		if #trafficList > 0 then
+			local stepDt = math.min(dt, 0.1)
+			for _, v in ipairs(trafficList) do
+				if v.model.Parent ~= nil then
+					v.x += v.dir * v.speed * stepDt
+					if v.dir > 0 and v.x > v.maxX then
+						v.x = v.minX
+					elseif v.dir < 0 and v.x < v.minX then
+						v.x = v.maxX
+					end
+					v.model:PivotTo(CFrame.new(v.x, v.y, v.z) * CFrame.Angles(0, v.rotY, 0))
+				end
+			end
+		end
+
+		-- Parallax นุ่มนวลตามตำแหน่งเมาส์เฉพาะตอนกำลังสำรวจห้องและไม่ได้เลื่อนกล้อง
 		local targetX = 0
 		local targetY = 0
-		if (stage == nil or stage == "Lobby") and not isTransitioning then
+		if canExploreRoom() and not isTransitioning then
 			local viewport = camera.ViewportSize
 			if viewport.X > 0 and viewport.Y > 0 then
 				local mousePos = UserInputService:GetMouseLocation()
@@ -600,23 +794,16 @@ function LobbyController.Start()
 				local hit = raycastFromViewportPoint(mousePos)
 				local targetObj, targetKind = resolveInteractiveTarget(hit)
 				if targetObj ~= hoveredObject then
-					if hoveredObject == notebook and notebook and notebook:IsA("BasePart") and notebookBaseCFrame then
-						TweenService:Create(
-							notebook,
-							TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-							{ CFrame = notebookBaseCFrame }
-						):Play()
+					if hoveredObject == notebook and not isNotebookCoverOpen then
+						tweenCoverAngle(0, 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 					end
 					hoveredObject = targetObj
 					if targetObj then
 						hoverHighlight.Adornee = targetObj
 						hoverHighlight.Enabled = true
-						if targetKind == "Notebook" and notebook and notebook:IsA("BasePart") and notebookBaseCFrame then
-							TweenService:Create(
-								notebook,
-								TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-								{ CFrame = notebookBaseCFrame * CFrame.new(0, 0.08, 0) }
-							):Play()
+						if targetKind == "Notebook" and not isNotebookCoverOpen then
+							-- แง้มปกสมุดขึ้นเบาๆ 10 องศาเมื่อชี้เมาส์บนโต๊ะทำงาน
+							tweenCoverAngle(10, 0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 						end
 					else
 						hoverHighlight.Adornee = nil
@@ -638,8 +825,7 @@ function LobbyController.Start()
 		if gameProcessed then
 			return
 		end
-		local stage = localPlayer:GetAttribute("Stage")
-		if stage ~= nil and stage ~= "Lobby" then
+		if not canExploreRoom() then
 			return
 		end
 
@@ -673,7 +859,12 @@ function LobbyController.Start()
 				-- ก้มมองโต๊ะทำงานก่อน แล้วค่อยกดเลือกเปิดสมุดบันทึก
 				transitionToView("Desk")
 			elseif targetKind == "Notebook" then
-				triggerNotebookStart()
+				triggerNotebookOpen()
+			elseif targetKind == "DeskPhone" then
+				clearHover()
+				if callbacksRef.onPhoneOpenRequested then
+					callbacksRef.onPhoneOpenRequested()
+				end
 			elseif targetKind == "DeskLamp" then
 				toggleDeskLamp()
 			elseif targetKind == "ProvinceNote" or targetKind == "CollectionSlot" then
@@ -704,7 +895,7 @@ function LobbyController.Start()
 	if startPrompt and startPrompt:IsA("ProximityPrompt") then
 		startPrompt.Enabled = false
 		startPrompt.Triggered:Connect(function()
-			triggerNotebookStart()
+			triggerNotebookOpen()
 		end)
 	end
 

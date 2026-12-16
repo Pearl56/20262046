@@ -62,8 +62,9 @@ return function(test: TestFn)
 	end)
 
 	test("RiderQuestData has Q1 opening lines, 3 orders, and formats {playerName}", function()
-		assert(#RiderQuestData.Q1OpeningLines == 5, "Expected 5 opening dialogue lines")
-		assert(RiderQuestData.Q1OpeningLines[1].id == "RIDER_Q1_MINT_WAKE", "First line must be RIDER_Q1_MINT_WAKE")
+		assert(#RiderQuestData.Q1OpeningLines == 6, "Expected 6 opening dialogue lines")
+		assert(RiderQuestData.Q1OpeningLines[1].id == "RIDER_Q1_MINT_AWAKE", "First line must be RIDER_Q1_MINT_AWAKE")
+		assert(RiderQuestData.Q1OpeningLines[2].id == "RIDER_Q1_MINT_WAKE", "Second line must be RIDER_Q1_MINT_WAKE")
 		assert(#RiderQuestData.Q1Orders == 3, "Q1 must define 3 orders")
 		assert(RiderQuestData.Q1Orders[2].itemKind == "Fragile", "Order 2 must be Fragile")
 		assert(RiderQuestData.Q1Orders[3].isOptionalJoke == true, "Order 3 must be optional Joke delivery")
@@ -95,5 +96,22 @@ return function(test: TestFn)
 
 		local hazards = Workspace:FindFirstChild("Hazards")
 		assert(hazards and hazards:FindFirstChild("LowObstacles") ~= nil, "LowObstacles missing")
+	end)
+
+	test("StoryCharacterCatalog and all 7 R15 story characters exist in ReplicatedStorage.StoryCharacters", function()
+		local catalog = require(ReplicatedStorage.Shared.StoryCharacterCatalog)
+		assert(#catalog.Order == 7, "Expected 7 story characters in StoryCharacterCatalog.Order")
+
+		local folder = ReplicatedStorage:FindFirstChild("StoryCharacters")
+		assert(folder ~= nil, "ReplicatedStorage.StoryCharacters folder missing")
+
+		for _, charId in ipairs(catalog.Order) do
+			local profile = catalog.Profiles[charId]
+			assert(profile ~= nil and profile.nameTh ~= "", "Missing profile for " .. charId)
+			local npc = folder:FindFirstChild(charId)
+			assert(npc and npc:IsA("Model"), "Missing R15 model: " .. charId)
+			local hum = npc:FindFirstChildOfClass("Humanoid")
+			assert(hum and hum.RigType == Enum.HumanoidRigType.R15, charId .. " must be an R15 Humanoid")
+		end
 	end)
 end
